@@ -1,0 +1,172 @@
+import { defaultSectionOrder, normalizeSectionOrder, normalizeSectionColumns } from './layout.js';
+import { normalizeEntryDates, dateFormats } from './dates.js';
+import { sectionTypes, inferSectionType, blankEntry, proficiencyOptions, defaultSectionTitles } from './sections.js';
+export const templates = [
+  ['minimal', 'The Minimalist', 'Clean, clear, and confident.', 'Simple'],
+  ['modern', 'The Modernist', 'A fresh perspective.', 'Modern'],
+  ['editorial', 'The Editorial', 'A classic with character.', 'Simple'],
+  ['executive', 'The Executive', 'A polished double-rule header.', 'Modern'],
+  ['compact', 'The Compact', 'More experience, less space.', 'Compact'],
+  ['studio', 'The Studio', 'A bold header with a personal touch.', 'Creative'],
+  ['timeline', 'The Timeline', 'Give your career a clear throughline.', 'Modern'],
+  ['atlas', 'The Atlas', 'A crisp header with contacts alongside.', 'Modern'],
+  ['banner', 'The Banner', 'A soft color panel to frame your name.', 'Creative'],
+  ['outline', 'The Outline', 'A framed introduction, open sections.', 'Simple'],
+  ['heritage', 'The Heritage', 'Traditional details with a lighter touch.', 'Simple'],
+  ['monochrome', 'The Monochrome', 'Structured headings, understated style.', 'Compact'],
+  ['accent', 'The Accent', 'A confident name and a short color rule.', 'Creative'],
+  ['swiss', 'The Swiss', 'Bold type with a clear hierarchy.', 'Simple'],
+  ['ledger', 'The Ledger', 'Section titles in a dedicated left margin.', 'Modern'],
+  ['folio', 'The Folio', 'A portfolio feel with generous headings.', 'Creative'],
+  ['technical', 'The Technical', 'Precise section labels, practical layout.', 'Compact'],
+  ['academic', 'The Academic', 'A centered introduction for scholarly work.', 'Simple'],
+  ['rounded', 'The Rounded', 'Softer corners with a welcoming feel.', 'Creative'],
+  ['split-header', 'The Divide', 'A divided header that organizes the details.', 'Modern'],
+  ['underline', 'The Underline', 'A simple signature beneath your name.', 'Simple'],
+  ['serene', 'The Serene', 'Light typography and quiet rules.', 'Simple'],
+  ['corner', 'The Corner', 'An architectural frame for your introduction.', 'Creative'],
+  ['classic', 'The Classic', 'Familiar proportions and double rules.', 'Simple'],
+  ['portrait', 'The Portrait', 'A personal introduction with a round photo.', 'Photo'],
+  ['photofolio', 'The Photofolio', 'A framed photo and a balanced two-column layout.', 'Photo'],
+];
+export const templateCategories = ['All', 'Simple', 'Modern', 'Creative', 'Photo', 'Compact'];
+export const featuredTemplateIds = ['minimal','modern','studio','editorial','compact','portrait'];
+export const defaultPhotoSettings={zoom:1,x:50,y:50,rotation:0};
+export function normalizePhotoSettings(value={}){
+  const clamp=(key,min,max)=>Number.isFinite(value?.[key])?Math.max(min,Math.min(max,value[key])):defaultPhotoSettings[key];
+  return {zoom:clamp('zoom',1,3),x:clamp('x',0,100),y:clamp('y',0,100),rotation:[0,90,180,270].includes(value?.rotation)?value.rotation:0};
+}
+const baseStyle = {font:'Inter',size:10,margin:38,spacing:1.55,columns:1,color:'#333333'};
+const presets = {
+  minimal:{},
+  modern:{color:'#294c79',spacing:1.6},
+  editorial:{font:'Georgia',size:10.5,margin:42,spacing:1.6,color:'#494049'},
+  executive:{font:'Georgia',margin:42,spacing:1.5,color:'#294c79'},
+  compact:{size:9.5,margin:30,spacing:1.25},
+  studio:{color:'#7354cc',margin:34,spacing:1.5},
+  timeline:{color:'#2b6571',spacing:1.6,margin:40},
+  atlas:{color:'#294c79',columns:2,margin:34,spacing:1.5},
+  banner:{color:'#2b6571',margin:34,spacing:1.5},
+  outline:{margin:42,spacing:1.6,color:'#494049'},
+  heritage:{font:'Georgia',size:10.5,margin:42,spacing:1.65,color:'#56423b'},
+  monochrome:{size:9.5,margin:30,spacing:1.3},
+  accent:{color:'#8b4c48',spacing:1.6},
+  swiss:{font:'Arial',color:'#294c79',spacing:1.45,margin:34},
+  ledger:{margin:34,spacing:1.5,color:'#2b6571'},
+  folio:{color:'#7354cc',size:10.5,spacing:1.65,margin:40},
+  technical:{font:'Arial',size:9.5,spacing:1.3,margin:32,color:'#294c79'},
+  academic:{font:'Times New Roman',size:10.5,spacing:1.65,margin:44},
+  rounded:{color:'#467350',spacing:1.6,margin:36},
+  'split-header':{color:'#2b6571',columns:2,margin:34,spacing:1.5},
+  underline:{color:'#7354cc',margin:40,spacing:1.6},
+  serene:{font:'Georgia',color:'#5c5668',margin:44,spacing:1.7},
+  corner:{color:'#8b4c48',margin:36,spacing:1.5},
+  classic:{font:'Times New Roman',size:10.5,margin:40,spacing:1.55},
+  portrait:{color:'#294c79',spacing:1.55,margin:38},
+  photofolio:{color:'#2b6571',columns:2,margin:34,spacing:1.5},
+};
+export function getTemplatePreset(id) { return {...baseStyle,...presets[id]}; }
+export function templateStyleSettings(id, currentStyle, keepCurrent) {
+  return keepCurrent ? {} : getTemplatePreset(id);
+}
+export function filterTemplates(query = '', category = 'All') {
+  const search = query.trim().toLowerCase();
+  return templates.filter(([,name,description,group]) =>
+    (category === 'All' || category === group) && `${name} ${description} ${group}`.toLowerCase().includes(search));
+}
+export const bulletStyles = [
+  ['disc', '• Dot'], ['circle', '◦ Circle'], ['square', '▪ Square'],
+  ['dash', '– Dash'], ['arrow', '› Arrow'], ['check', '✓ Check'], ['none', 'No bullet'],
+];
+export const platforms = [
+  ['github', 'GitHub'], ['x', 'X'], ['linkedin', 'LinkedIn'],
+  ['instagram','Instagram'], ['globe', 'Website'], ['mail', 'Email'], ['link', 'Other link'], ['custom','Custom icon'],
+];
+const oneOf = (value, options, fallback) => options.includes(value) ? value : fallback;
+const text = value => typeof value === 'string' ? value : '';
+const entry = value => ({...Object.fromEntries(Object.keys(blankEntry()).map(key => [key, text(value?.[key])])), ...normalizeEntryDates(value)});
+
+// Merge older local saves and portable files into the current document shape.
+export function normalizeResume(data, defaults) {
+  if (!data || typeof data !== 'object' || Array.isArray(data)
+    || typeof data.name !== 'string' || !Array.isArray(data.experience) || !Array.isArray(data.education)) {
+    throw new Error('Invalid resume');
+  }
+  const result = structuredClone(defaults);
+  for (const key of Object.keys(defaults)) {
+    if (typeof defaults[key] === 'string' && typeof data[key] === 'string') result[key] = data[key];
+  }
+  for (const [key, min, max] of [['size',8,14], ['margin',20,65], ['spacing',1.1,2]]) {
+    if (Number.isFinite(data[key])) result[key] = Math.min(max, Math.max(min, data[key]));
+  }
+  result.showPhoto=typeof data.showPhoto==='boolean'?data.showPhoto:true;
+  result.photoSettings=normalizePhotoSettings(data.photoSettings);
+  result.dateFormat=oneOf(data.dateFormat,dateFormats.map(([key])=>key),'short');
+  result.photo = typeof data.photo==='string' && data.photo.length<=1400000 && /^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(data.photo) ? data.photo : '';
+  result.font = oneOf(data.font, ['Inter','Georgia','Arial','Times New Roman','Verdana'], defaults.font);
+  result.color = /^#[0-9a-f]{6}$/i.test(data.color) ? data.color : defaults.color;
+  result.template = oneOf(data.template, templates.map(([id]) => id), defaults.template);
+  result.paper = oneOf(data.paper, ['A4','Letter'], defaults.paper);
+  result.columns = data.columns === 2 ? 2 : 1;
+  result.visible = Object.fromEntries(Object.entries(defaults.visible).map(([key, value]) => [key, typeof data.visible?.[key] === 'boolean' ? data.visible[key] : value]));
+  result.sectionTitles=Object.fromEntries(Object.entries(defaultSectionTitles).map(([key,title])=>[key,text(data.sectionTitles?.[key]).trim()||title]));
+  result.experience = data.experience.map(entry);
+  result.education = data.education.map(entry);
+  result.showIcons = typeof data.showIcons === 'boolean' ? data.showIcons : Boolean(defaults.showIcons);
+  result.sectionIcons=Object.fromEntries(['personal',...Object.keys(defaultSectionTitles)].map(key=>[key,typeof data.sectionIcons?.[key]==='boolean'?data.sectionIcons[key]:result.showIcons]));
+  result.skillFormat = oneOf(data.skillFormat, ['tags','bullets','inline'], 'tags');
+  result.skillBullet = oneOf(data.skillBullet, bulletStyles.map(([id]) => id), 'disc');
+  result.profiles = (Array.isArray(data.profiles) ? data.profiles : []).map(profile => ({
+    platform: oneOf(profile?.platform, platforms.map(([id]) => id), 'link'),
+    label: text(profile?.label), url: text(profile?.url), showIcon: data.sectionIcons?profile?.showIcon!==false:result.showIcons&&profile?.showIcon!==false, iconUrl:safeIconUrl(text(profile?.iconUrl)),
+  }));
+  const sectionIdMap=new Map();
+  result.customSections = (Array.isArray(data.customSections) ? data.customSections : []).map((section, i) => {
+    if(typeof section?.id==='string'&&!defaultSectionOrder.includes(section.id)&&!sectionIdMap.has(section.id))sectionIdMap.set(section.id,`section-${i}`);
+    const type = oneOf(section?.type, Object.keys(sectionTypes), inferSectionType(section?.title));
+    return {
+      id: `section-${i}`, type, showIcon:typeof section?.showIcon==='boolean'?section.showIcon:result.showIcons, title: text(section?.title) || 'Untitled section',
+      visible: section?.visible !== false,
+      format: oneOf(section?.format, ['bullets','paragraph'], 'bullets'),
+      bullet: oneOf(section?.bullet, bulletStyles.map(([id]) => id), 'disc'),
+      entries: (Array.isArray(section?.entries) ? section.entries : []).map(value => {
+        const item = entry(value);
+        item.proficiency = oneOf(item.proficiency, proficiencyOptions.map(([key]) => key), '');
+        return item;
+      }),
+    };
+  });
+  const remap=id=>sectionIdMap.get(id)||id;
+  result.sectionOrder=normalizeSectionOrder(Array.isArray(data.sectionOrder)?data.sectionOrder.map(remap):[],result.customSections);
+  const mappedColumns=Object.fromEntries(Object.entries(data.sectionColumns&&typeof data.sectionColumns==='object'?data.sectionColumns:{}).map(([id,column])=>[remap(id),column]));
+  result.sectionColumns=normalizeSectionColumns(mappedColumns,result.customSections);
+  for(const line of text(data.links).split('\n').map(line=>line.trim()).filter(Boolean)){
+    const match=line.match(/^([^:]+):\s+(.*)$/),url=match?match[2].trim():line,label=match?match[1].trim():line;
+    if(!result.profiles.some(profile=>profile.url===url&&profile.label===label))result.profiles.push({platform:inferredIcon(line),label,url,showIcon:result.sectionIcons.links,iconUrl:''});
+  }
+  result.links='';
+  const flags=[...Object.values(result.sectionIcons),...result.customSections.map(section=>section.showIcon),...result.profiles.map(profile=>profile.showIcon)];
+  result.showIcons=flags.every(Boolean);
+  return result;
+}
+export function safeIconUrl(value){
+  const url=safeUrl(value);return /^https?:\/\//i.test(url)?url:'';
+}
+export const skillItems = value => value.split(/[,\n]/).map(s => s.trim()).filter(Boolean);
+export function safeUrl(value) {
+  const input = value.trim();
+  if (!input || /\s/.test(input)) return '';
+  const candidate = /^[a-z][a-z\d+.-]*:/i.test(input) ? input : `https://${input}`;
+  try {
+    const url = new URL(candidate);
+    return ['http:','https:','mailto:','tel:'].includes(url.protocol) ? url.href : '';
+  } catch { return ''; }
+}
+export function inferredIcon(value) {
+  if (/github/i.test(value)) return 'github';
+  if (/linkedin/i.test(value)) return 'linkedin';
+  if (/instagram/i.test(value)) return 'instagram';
+  if (/(^x:|twitter|\bx\.com)/i.test(value)) return 'x';
+  if (/@|mailto:/i.test(value)) return 'mail';
+  return 'globe';
+}
