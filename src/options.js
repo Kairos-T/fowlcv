@@ -1,3 +1,5 @@
+import { ratingStyles, ratingSteps, ratingValue } from './ratings.js';
+import { fontFamilies } from './fonts.js';
 import { defaultSectionOrder, normalizeSectionOrder, normalizeSectionColumns } from './layout.js';
 import { normalizeEntryDates, dateFormats } from './dates.js';
 import { sectionTypes, inferSectionType, blankEntry, proficiencyOptions, defaultSectionTitles } from './sections.js';
@@ -28,6 +30,22 @@ export const templates = [
   ['classic', 'The Classic', 'Familiar proportions and double rules.', 'Simple'],
   ['portrait', 'The Portrait', 'A personal introduction with a round photo.', 'Photo'],
   ['photofolio', 'The Photofolio', 'A framed photo and a balanced two-column layout.', 'Photo'],
+  ['meridian', 'The Meridian', 'An offset header, generous columns, and clear hierarchy.', 'Modern'],
+  ['horizon', 'The Horizon', 'A quiet teal header with a clear career timeline.', 'Creative'],
+  ['scholar', 'The Scholar', 'Serif typography and restrained rules for detailed careers.', 'Simple'],
+  ['brief', 'The Brief', 'A compact two-column layout for broad experience.', 'Compact'],
+  ['signal', 'The Signal', 'A bold introduction paired with disciplined section labels.', 'Creative'],
+  ['profile', 'The Profile', 'A portrait-led header balanced with clean text.', 'Photo'],
+  ['focus', 'The Focus', 'A square portrait and a calm, editorial rhythm.', 'Photo'],
+  ['contour', 'The Contour', 'A narrow accent frame and practical, readable sections.', 'Modern'],
+  ['muse', 'The Muse', 'An expressive serif name with an unexpected, balanced header.', 'Creative'],
+  ['ribbon', 'The Ribbon', 'A confident role band with clear, open sections.', 'Creative'],
+  ['fieldnotes', 'The Fieldnotes', 'Monospaced type and drafting details for technical work.', 'Compact'],
+  ['facet', 'The Facet', 'An angled introduction with a disciplined portfolio layout.', 'Creative'],
+  ['columnist', 'The Columnist', 'Editorial serif type and a dedicated supporting-information column.', 'Modern'],
+  ['nest', 'The Nest', 'A centered portrait and a warm, approachable rhythm.', 'Photo'],
+  ['terrace', 'The Terrace', 'Quiet headings and stepped dividers that guide the reader.', 'Simple'],
+  ['mosaic', 'The Mosaic', 'Geometric heading tabs and a compact two-column composition.', 'Creative'],
 ];
 export const templateCategories = ['All', 'Simple', 'Modern', 'Creative', 'Photo', 'Compact'];
 export const featuredTemplateIds = ['minimal','modern','studio','editorial','compact','portrait'];
@@ -64,6 +82,22 @@ const presets = {
   classic:{font:'Times New Roman',size:10.5,margin:40,spacing:1.55},
   portrait:{color:'#294c79',spacing:1.55,margin:38},
   photofolio:{color:'#2b6571',columns:2,margin:34,spacing:1.5},
+  meridian:{font:'Work Sans',color:'#294c79',columns:2,margin:38,spacing:1.5},
+  horizon:{font:'Lato',color:'#246566',columns:1,margin:38,spacing:1.55},
+  scholar:{font:'Merriweather',color:'#46404b',size:9.5,margin:40,spacing:1.65},
+  brief:{font:'Source Sans 3',columns:2,size:9.5,margin:30,spacing:1.3,color:'#34445e'},
+  signal:{font:'Manrope',color:'#6a447c',margin:34,spacing:1.5},
+  profile:{font:'Open Sans',color:'#365c61',margin:38,spacing:1.55},
+  focus:{font:'Lora',color:'#6b515b',columns:1,size:10,margin:40,spacing:1.6},
+  contour:{font:'IBM Plex Sans',color:'#354b6e',columns:1,margin:36,spacing:1.5},
+  muse:{font:'Playfair Display',color:'#593e64',size:10,columns:1,margin:42,spacing:1.6},
+  ribbon:{font:'Outfit',color:'#215e75',size:10,columns:1,margin:36,spacing:1.5},
+  fieldnotes:{font:'IBM Plex Mono',color:'#344a50',size:9,columns:1,margin:34,spacing:1.35},
+  facet:{font:'Montserrat',color:'#304f83',size:9.5,columns:2,margin:34,spacing:1.5},
+  columnist:{font:'Source Serif 4',color:'#3e4e58',size:10,columns:2,margin:38,spacing:1.55},
+  nest:{font:'Nunito Sans',color:'#39664e',size:10,columns:2,margin:38,spacing:1.5},
+  terrace:{font:'Libre Baskerville',color:'#4a4d58',size:9.5,columns:1,margin:42,spacing:1.65},
+  mosaic:{font:'Work Sans',color:'#6b3f66',size:9.5,columns:2,margin:34,spacing:1.45},
 };
 export function getTemplatePreset(id) { return {...baseStyle,...presets[id]}; }
 export function templateStyleSettings(id, currentStyle, keepCurrent) {
@@ -103,7 +137,7 @@ export function normalizeResume(data, defaults) {
   result.photoSettings=normalizePhotoSettings(data.photoSettings);
   result.dateFormat=oneOf(data.dateFormat,dateFormats.map(([key])=>key),'short');
   result.photo = typeof data.photo==='string' && data.photo.length<=1400000 && /^data:image\/(png|jpeg|webp);base64,[a-zA-Z0-9+/=]+$/.test(data.photo) ? data.photo : '';
-  result.font = oneOf(data.font, ['Inter','Georgia','Arial','Times New Roman','Verdana'], defaults.font);
+  result.font = oneOf(data.font, fontFamilies, defaults.font);
   result.color = /^#[0-9a-f]{6}$/i.test(data.color) ? data.color : defaults.color;
   result.template = oneOf(data.template, templates.map(([id]) => id), defaults.template);
   result.paper = oneOf(data.paper, ['A4','Letter'], defaults.paper);
@@ -114,7 +148,10 @@ export function normalizeResume(data, defaults) {
   result.education = data.education.map(entry);
   result.showIcons = typeof data.showIcons === 'boolean' ? data.showIcons : Boolean(defaults.showIcons);
   result.sectionIcons=Object.fromEntries(['personal',...Object.keys(defaultSectionTitles)].map(key=>[key,typeof data.sectionIcons?.[key]==='boolean'?data.sectionIcons[key]:result.showIcons]));
-  result.skillFormat = oneOf(data.skillFormat, ['tags','bullets','inline'], 'tags');
+  result.skillFormat = oneOf(data.skillFormat, ['tags','bullets','inline','circles','squares','stars','bar'], 'tags');
+  result.skillSteps = ratingSteps(data.skillSteps);
+  result.skillShowLevelLabel = data.skillShowLevelLabel !== false;
+  result.skillRatings = Object.fromEntries(Object.entries(data.skillRatings && typeof data.skillRatings === 'object' ? data.skillRatings : {}).filter(([,value])=>ratingValue(value)!==null));
   result.skillBullet = oneOf(data.skillBullet, bulletStyles.map(([id]) => id), 'disc');
   result.profiles = (Array.isArray(data.profiles) ? data.profiles : []).map(profile => ({
     platform: oneOf(profile?.platform, platforms.map(([id]) => id), 'link'),
@@ -127,6 +164,9 @@ export function normalizeResume(data, defaults) {
     return {
       id: `section-${i}`, type, showIcon:typeof section?.showIcon==='boolean'?section.showIcon:result.showIcons, title: text(section?.title) || 'Untitled section',
       visible: section?.visible !== false,
+      visualStyle: oneOf(section?.visualStyle, ratingStyles.map(([key])=>key), 'text'),
+      visualSteps: ratingSteps(section?.visualSteps),
+      showLevelLabel: section?.showLevelLabel !== false,
       format: oneOf(section?.format, ['bullets','paragraph'], 'bullets'),
       bullet: oneOf(section?.bullet, bulletStyles.map(([id]) => id), 'disc'),
       entries: (Array.isArray(section?.entries) ? section.entries : []).map(value => {

@@ -9,5 +9,17 @@
     "build": "node scripts/build.mjs",
     "preview": "node scripts/dev.mjs --preview",
     "test": "node --test"
+  },
+  "description": "A free, open-source, local-first resume builder with customizable templates and PDF export.",
+  "engines": {
+    "node": ">=20.12.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Kairos-T/fowlcv.git"
+  },
+  "homepage": "https://fowlcv.kairostay.com/",
+  "bugs": {
+    "url": "https://github.com/Kairos-T/fowlcv/issues"
   }
 }

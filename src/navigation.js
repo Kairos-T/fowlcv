@@ -1,4 +1,6 @@
 export const settingsIndex = [
+  {id:'library',label:'My resumes',description:'See and open all your saved resumes.',path:'My resumes',keywords:'my resumes library versions other previous switch tabs',action:'library'},
+  {id:'new-resume',label:'Create a new resume',description:'Start a separate resume with editable example information.',path:'New resume',keywords:'new create resume another version',action:'new-resume'},
   {id:'reorder',label:'Reorder sections',description:'Arrange sections and choose their columns.',path:'Design / Layout',keywords:'reorder rearrange order arrange move sort drag drop sections position',tab:'design',design:'layout',target:'#section-order'},
   {id:'margins',label:'Page margins',description:'Adjust the space around every page.',path:'Design / Layout',keywords:'margin padding whitespace page edges',tab:'design',design:'layout',target:'#margin'},
   {id:'spacing',label:'Section spacing',description:'Make your resume more compact or relaxed.',path:'Design / Layout',keywords:'spacing line height compact breathing room',tab:'design',design:'layout',target:'#spacing'},
@@ -21,11 +23,11 @@ export const settingsIndex = [
   {id:'save',label:'Save an editable file',description:'Download a backup you can reopen later.',path:'Save file',keywords:'save backup download json file editable',target:'#save-file'},
   {id:'export',label:'Export PDF',description:'Save the finished resume with clickable links.',path:'Export PDF',keywords:'export pdf print download finished',target:'#export'},
   {id:'pages',label:'Review page breaks',description:'Check page count and print margins.',path:'Live preview',keywords:'preview pages breaks pagination count margins review',target:'#preview-page-summary'},
-  {id:'help',label:'How to create a resume',description:'A step-by-step guide from template to PDF.',path:'Help',keywords:'help guide tutorial steps getting started create resume how',action:'help'},
+  {id:'help',label:'How to create a resume',description:'An interactive guide that highlights each control.',path:'Help',keywords:'help guide tutorial steps getting started create resume how',action:'help'},
 ];
 export function searchSettings(query, items = settingsIndex) {
   const clean = value => value.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
-  const input=clean(query), words=input.split(/\s+/).filter(Boolean);
+  const input=clean(query), words=input.split(/\s+/).filter(Boolean).map(word=>word.length>3&&word.endsWith('s')?word.slice(0,-1):word);
   if (!words.length) return ['reorder','font-size','templates','help'].map(id=>items.find(item=>item.id===id)).filter(Boolean);
   return items.map((item,index)=>{
     const label=clean(item.label), text=clean(`${item.label} ${item.description} ${item.path} ${item.keywords||''}`);
@@ -39,5 +41,5 @@ export const helpSteps = [
   {title:'Tell your story',text:'Fill in your experience, education, and skills. Use Add a section for projects, languages, certifications, or other achievements. Rename headings to fit your story.',button:'Add a section',setting:'add-section'},
   {title:'Arrange and personalize',text:'Open Design → Layout to reorder sections and choose columns. Adjust margins, spacing, fonts, and colors while watching the live preview.',button:'Reorder sections',setting:'reorder'},
   {title:'Review every page',text:'Check the numbered A4 or Letter pages, dates, and links. If the resume is longer than you want, edit the content or adjust spacing and font size.',button:'Review pages',setting:'pages'},
-  {title:'Save and export',text:'Changes save in this browser automatically. Save file downloads an editable backup. Export PDF opens the print dialog: choose Save as PDF and turn off browser headers and footers.',button:'Find export',setting:'export'},
+  {title:'Save and export',text:'Use My resumes to return to earlier versions. Changes save in this browser automatically. Save file downloads an editable backup. Export PDF opens the print dialog: choose Save as PDF and turn off browser headers and footers.',button:'Find export',setting:'export'},
 ];

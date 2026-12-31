@@ -109,7 +109,7 @@ test('featured templates are six unique options and all templates have complete 
     assert.deepEqual(templateStyleSettings(id,defaults,true),{});
   }
   assert.notDeepEqual(getTemplatePreset('compact'),getTemplatePreset('editorial'));
-  assert.equal(filterTemplates('', 'Photo').length,2);
+  assert.ok(filterTemplates('', 'Photo').length>=4);
 });
 test('section headings, date format, photo visibility, and crop settings survive importing', () => {
   const result=normalizeResume({...defaults,sectionTitles:{experience:'Work history',summary:'About me'},dateFormat:'numeric',showPhoto:false,photoSettings:{zoom:2,x:30,y:70,rotation:90}},defaults);

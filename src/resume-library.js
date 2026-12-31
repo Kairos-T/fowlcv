@@ -32,10 +32,8 @@ export function persistResumeLibrary(storage, library) {
   // Retain compatibility with earlier versions where storage permits it.
   try{storage.setItem('fowlcv-document',JSON.stringify(library.documents.find(record=>record.id===library.activeId).data))}catch{}
 }
-export function blankResume(defaults,current,title='Untitled resume') {
+export function starterResume(defaults,current,title='Untitled resume') {
   const result=normalizeResume(defaults,defaults);
-  for(const key of ['name','role','email','phone','location','website','photo','summary','skills','links'])result[key]='';
-  for(const key of ['experience','education','profiles','customSections'])result[key]=[];
   for(const key of ['template','font','size','margin','spacing','columns','color','paper','dateFormat'])result[key]=current[key];
   result.title=title;result.sectionOrder=[...defaultSectionOrder];result.sectionColumns=normalizeSectionColumns({},[]);result.sectionTitles={...defaultSectionTitles};
   return result;
