@@ -1,3 +1,4 @@
+import { listIndent } from './text-formatting.js';
 import { ratingStyles, ratingSteps, ratingValue } from './ratings.js';
 import { fontFamilies } from './fonts.js';
 import { defaultSectionOrder, normalizeSectionOrder, normalizeSectionColumns } from './layout.js';
@@ -46,6 +47,26 @@ export const templates = [
   ['nest', 'The Nest', 'A centered portrait and a warm, approachable rhythm.', 'Photo'],
   ['terrace', 'The Terrace', 'Quiet headings and stepped dividers that guide the reader.', 'Simple'],
   ['mosaic', 'The Mosaic', 'Geometric heading tabs and a compact two-column composition.', 'Creative'],
+  ['framework', 'The Framework', 'Software engineering: clear technical scope and project evidence.', 'Modern'],
+  ['vector', 'The Vector', 'Data and analytics: precise hierarchy for measurable results.', 'Compact'],
+  ['labbook', 'The Labbook', 'Scientific research: methods, findings, and publications in focus.', 'Simple'],
+  ['tenure', 'The Tenure', 'Academic applications: generous serif type and a scholarly rhythm.', 'Simple'],
+  ['care', 'The Care', 'Nursing and healthcare: credentials and clinical experience, clearly arranged.', 'Modern'],
+  ['classroom', 'The Classroom', 'Teaching and education: approachable type and room for classroom impact.', 'Modern'],
+  ['counsel', 'The Counsel', 'Legal careers: a restrained brief with traditional proportions.', 'Simple'],
+  ['capital', 'The Capital', 'Finance and accounting: dense, orderly, and easy to scan.', 'Compact'],
+  ['strategy', 'The Strategy', 'Consulting: a structured case for leadership and business impact.', 'Modern'],
+  ['director', 'The Director', 'Senior leadership: an assured introduction and open executive summary.', 'Modern'],
+  ['civic', 'The Civic', 'Public service: accessible typography and clear service history.', 'Simple'],
+  ['impact', 'The Impact', 'Nonprofit and community work: outcomes, programs, and people.', 'Modern'],
+  ['launch', 'The Launch', 'Graduates and internships: education and projects take the lead.', 'Creative'],
+  ['apprentice', 'The Apprentice', 'Skilled trades: a practical record of training and site experience.', 'Compact'],
+  ['logistics', 'The Logistics', 'Operations and supply chains: disciplined columns and practical detail.', 'Compact'],
+  ['welcome', 'The Welcome', 'Hospitality and customer service: a personal, welcoming introduction.', 'Photo'],
+  ['campaign', 'The Campaign', 'Marketing and communications: confident type and campaign highlights.', 'Creative'],
+  ['roadmap', 'The Roadmap', 'Product management: a clear narrative from decisions to delivery.', 'Modern'],
+  ['byline', 'The Byline', 'Writing and journalism: a distinctive masthead and readable portfolio.', 'Creative'],
+  ['atelier', 'The Atelier', 'Creative applications: expressive identity and space for selected work.', 'Creative'],
 ];
 export const templateCategories = ['All', 'Simple', 'Modern', 'Creative', 'Photo', 'Compact'];
 export const featuredTemplateIds = ['minimal','modern','studio','editorial','compact','portrait'];
@@ -98,6 +119,26 @@ const presets = {
   nest:{font:'Nunito Sans',color:'#39664e',size:10,columns:2,margin:38,spacing:1.5},
   terrace:{font:'Libre Baskerville',color:'#4a4d58',size:9.5,columns:1,margin:42,spacing:1.65},
   mosaic:{font:'Work Sans',color:'#6b3f66',size:9.5,columns:2,margin:34,spacing:1.45},
+  framework:{font:'IBM Plex Sans',size:10,margin:36,spacing:1.5,columns:2,color:'#264c65'},
+  vector:{font:'Source Sans 3',size:9.5,margin:32,spacing:1.35,columns:2,color:'#244c55'},
+  labbook:{font:'Source Serif 4',size:10,margin:40,spacing:1.55,columns:1,color:'#364d42'},
+  tenure:{font:'Georgia',size:10,margin:44,spacing:1.65,columns:1,color:'#433e4b'},
+  care:{font:'Lato',size:10,margin:38,spacing:1.55,columns:2,color:'#275e68'},
+  classroom:{font:'Nunito Sans',size:10,margin:40,spacing:1.6,columns:1,color:'#3f5e48'},
+  counsel:{font:'Times New Roman',size:10.5,margin:44,spacing:1.6,columns:1,color:'#343c4b'},
+  capital:{font:'Arial',size:9.5,margin:34,spacing:1.35,columns:1,color:'#273e56'},
+  strategy:{font:'Work Sans',size:10,margin:38,spacing:1.45,columns:2,color:'#2b405d'},
+  director:{font:'Lora',size:10,margin:42,spacing:1.6,columns:1,color:'#394851'},
+  civic:{font:'Open Sans',size:10,margin:40,spacing:1.55,columns:1,color:'#315c61'},
+  impact:{font:'DM Sans',size:10,margin:38,spacing:1.55,columns:2,color:'#3b6253'},
+  launch:{font:'Outfit',size:10,margin:38,spacing:1.5,columns:2,color:'#4c4a87'},
+  apprentice:{font:'Roboto',size:10,margin:34,spacing:1.35,columns:1,color:'#465c68'},
+  logistics:{font:'IBM Plex Sans',size:9.5,margin:34,spacing:1.4,columns:2,color:'#344e61'},
+  welcome:{font:'Lato',size:10,margin:38,spacing:1.55,columns:1,color:'#68504a'},
+  campaign:{font:'Manrope',size:10,margin:36,spacing:1.5,columns:2,color:'#764559'},
+  roadmap:{font:'Inter',size:10,margin:38,spacing:1.5,columns:2,color:'#275969'},
+  byline:{font:'Libre Baskerville',size:9.5,margin:42,spacing:1.65,columns:1,color:'#4b414e'},
+  atelier:{font:'Montserrat',size:9.5,margin:40,spacing:1.55,columns:1,color:'#68516b'},
 };
 export function getTemplatePreset(id) { return {...baseStyle,...presets[id]}; }
 export function templateStyleSettings(id, currentStyle, keepCurrent) {
@@ -118,7 +159,7 @@ export const platforms = [
 ];
 const oneOf = (value, options, fallback) => options.includes(value) ? value : fallback;
 const text = value => typeof value === 'string' ? value : '';
-const entry = value => ({...Object.fromEntries(Object.keys(blankEntry()).map(key => [key, text(value?.[key])])), ...normalizeEntryDates(value)});
+const entry = value => ({detailIndent:listIndent(value?.detailIndent),...Object.fromEntries(Object.keys(blankEntry()).map(key => [key, text(value?.[key])])), ...normalizeEntryDates(value)});
 
 // Merge older local saves and portable files into the current document shape.
 export function normalizeResume(data, defaults) {
@@ -133,6 +174,7 @@ export function normalizeResume(data, defaults) {
   for (const [key, min, max] of [['size',8,14], ['margin',20,65], ['spacing',1.1,2]]) {
     if (Number.isFinite(data[key])) result[key] = Math.min(max, Math.max(min, data[key]));
   }
+  result.summaryIndent=listIndent(data.summaryIndent);
   result.showPhoto=typeof data.showPhoto==='boolean'?data.showPhoto:true;
   result.photoSettings=normalizePhotoSettings(data.photoSettings);
   result.dateFormat=oneOf(data.dateFormat,dateFormats.map(([key])=>key),'short');

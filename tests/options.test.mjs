@@ -141,3 +141,8 @@ test('mixed section or individual link icon settings untick the global preferenc
   assert.equal(result.sectionIcons.experience,true);
   assert.equal(result.profiles[0].iconUrl,'https://example.com/icon.png');
 });
+test('text field list indents survive imports and remain within bounds',()=>{
+ const result=normalizeResume({name:'Alex',summaryIndent:5,experience:[{title:'Designer',detail:'- Built',detailIndent:0}],education:[{detailIndent:12}],customSections:[{type:'projects',entries:[{detailIndent:99}]}]},defaults);
+ assert.equal(result.summaryIndent,5);assert.equal(result.experience[0].detailIndent,0);assert.equal(result.education[0].detailIndent,12);assert.equal(result.customSections[0].entries[0].detailIndent,40);
+ const old=normalizeResume({name:'Alex',experience:[{}],education:[]},defaults);assert.equal(old.experience[0].detailIndent,13);
+});

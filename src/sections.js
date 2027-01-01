@@ -24,7 +24,7 @@ export const sectionTypes = {
   publications: {
     title:'Publications', item:'publication', hint:'Include articles, books, papers, or other published work.',
     fields:[['title','Publication title','e.g. Designing for accessibility'],['company','Journal or publisher','e.g. Design Review'],['date','Publication date','e.g. March 2025']],
-    optional:[['authors','Authors','e.g. Alex Morgan, Sam Lee'],['url','Publication URL or DOI link','https://doi.org/...','url'],['detail','Summary','A brief overview of the publication','textarea']],
+    optional:[['authors','Authors','e.g. John Doe, Jane Doe'],['url','Publication URL or DOI link','https://doi.org/...','url'],['detail','Summary','A brief overview of the publication','textarea']],
   },
   awards: {
     title:'Awards', item:'award', hint:'Share recognition for your work and achievements.',
