@@ -11,9 +11,10 @@ A free, open-source resume builder. Customize templates, edit your information, 
 ## Features
 
 - Templates with editable sample content and a gallery preview using your own information.
-- Custom fonts, margins, spacing, columns, section order, photos, and icons.
+- Custom typography, margins, spacing, column ratios, page breaks, section and entry order, photos, and icons.
 - Flexible sections, including projects, skills, and languages with optional proficiency graphics.
-- Multiple resumes, editable JSON backups, and A4/Letter PDF export with clickable links.
+- Multiple resumes with duplication, individual or collection backups, and A4/Letter PDF export with clickable links.
+- LinkedIn import from copied profile text or your downloaded ZIP/CSV account data, with a review before creating a resume.
 - Settings search, a guided walkthrough, and an Information page with FAQs.
 
 ## Run locally
@@ -31,7 +32,7 @@ Open **http://localhost:5173**. Use `npm run dev -- --port 3000` to change the p
 
 ## Saving your work
 
-Resumes stay in your browser. Use **Save file** for an editable backup and **Export PDF** for a finished copy. Clear site data or change browsers/domains and local resumes will not follow you. Web fonts and custom icon URLs contact their respective providers.
+Resumes stay in your browser. Use **Editable backup** for an editable copy and **Export PDF** for a finished copy. Clear site data or change browsers/domains and local resumes will not follow you. Web fonts and custom icon URLs contact their respective providers.
 
 ## Contributing
 

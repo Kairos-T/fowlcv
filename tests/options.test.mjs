@@ -105,7 +105,10 @@ test('featured templates are six unique options and all templates have complete 
     assert.ok(preset.margin>=20&&preset.margin<=65);
     assert.ok(preset.spacing>=1.1&&preset.spacing<=2);
     assert.ok([1,2].includes(preset.columns));
-    assert.deepEqual(templateStyleSettings(id,defaults,false),preset);
+    const {layoutSettings,sectionSpacingOverrides,...style}=templateStyleSettings(id,defaults,false);
+    assert.deepEqual(style,preset);
+    assert.ok(Object.values(layoutSettings).every(value=>value===null));
+    assert.deepEqual(sectionSpacingOverrides,{});
     assert.deepEqual(templateStyleSettings(id,defaults,true),{});
   }
   assert.notDeepEqual(getTemplatePreset('compact'),getTemplatePreset('editorial'));
@@ -145,4 +148,14 @@ test('text field list indents survive imports and remain within bounds',()=>{
  const result=normalizeResume({name:'Alex',summaryIndent:5,experience:[{title:'Designer',detail:'- Built',detailIndent:0}],education:[{detailIndent:12}],customSections:[{type:'projects',entries:[{detailIndent:99}]}]},defaults);
  assert.equal(result.summaryIndent,5);assert.equal(result.experience[0].detailIndent,0);assert.equal(result.education[0].detailIndent,12);assert.equal(result.customSections[0].entries[0].detailIndent,40);
  const old=normalizeResume({name:'Alex',experience:[{}],education:[]},defaults);assert.equal(old.experience[0].detailIndent,13);
+});
+test('career search recognizes ordinary job titles and purpose filters',()=>{
+ for(const [query,id] of [['teacher','classroom'],['nurse','care'],['lawyer','counsel'],['student','launch'],['designer','atelier'],['software developer','framework']])assert.ok(filterTemplates(query).some(([key])=>key===id),query);
+ assert.ok(filterTemplates('','All','Education').every(([id])=>id==='classroom'));
+ assert.deepEqual(templateStyleSettings('modern',{layoutSettings:{nameSize:44}},true),{});
+ assert.equal(templateStyleSettings('modern',{},false).layoutSettings.nameSize,null);
+});
+test('individual section spacing survives imports without stale section IDs',()=>{
+ const data=normalizeResume({...defaults,customSections:[{id:'projects-specific',type:'projects',entries:[]}],sectionSpacingOverrides:{experience:22,'projects-specific':70,missing:20,skills:'invalid'}},defaults);
+ assert.deepEqual(data.sectionSpacingOverrides,{experience:22,'projects-specific':60});
 });

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { normalizeEntryDates, formatDateRange, dateRangeError, convertDatePrecision, parseResumeDate } from '../src/dates.js';
+import { normalizeEntryDates, formatDateRange, dateRangeError, convertDatePrecision, dateInputValue, parseResumeDate } from '../src/dates.js';
 
 test('single legacy date ranges migrate to separate values without changing display', () => {
   for(const date of ['2015 — 2019','2022 — Present','Jan 2020 — Jun 2023','2025']) {
@@ -35,9 +35,16 @@ test('clearing migrated dates does not resurrect the original date string', () =
   const cleared={...migrated,date:'',startDate:'',endDate:''};
   assert.equal(formatDateRange(normalizeEntryDates(cleared)),'');
 });
-test('precision changes preserve date information until a user selects year-only display', () => {
+test('precision changes retain months while changing only their presentation', () => {
   assert.deepEqual(convertDatePrecision({startDate:'2020',endDate:'2025'},'month'),{date:'',startDate:'2020-01',endDate:'2025-01',datePrecision:'month'});
-  assert.equal(convertDatePrecision({startDate:'2020-08',endDate:'2025-09'},'year').endDate,'2025');
+  const original={startDate:'2020-08',endDate:'2025-09'};
+  const year=convertDatePrecision(original,'year');
+  assert.equal(year.endDate,'2025-09');
+  assert.equal(formatDateRange(year),'2020 — 2025');
+  assert.equal(convertDatePrecision(year,'month').startDate,'2020-08');
+  assert.equal(convertDatePrecision(year,'month').endDate,'2025-09');
+  assert.equal(dateInputValue('2024','2023-06','year'),'2024-06');
+  assert.equal(dateInputValue('','2023-06','year'),'');
   assert.equal(parseResumeDate('June 2025'),'2025-06');
   assert.equal(parseResumeDate('2025-99'),'');
   assert.equal(parseResumeDate('not a date'),'');

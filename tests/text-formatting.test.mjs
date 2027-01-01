@@ -26,3 +26,15 @@ test('native bold selections tolerate spaces and line breaks',()=>{
  assert.equal(formatInline('** bold **'),'<strong> bold </strong>');
  assert.equal(formattedText(markedText('first\nsecond',{bold:true})),'<p><strong>first</strong></p><p><strong>second</strong></p>');
 });
+test('explicit paragraph formatting overrides legacy implicit bullets',()=>{
+ assert.equal(formattedText('One\nTwo',{bullets:true,format:'explicit'}),'<p>One</p><p>Two</p>');
+ assert.equal(formattedText('- One\n- Two',{bullets:true,format:'explicit'}),'<ul class="bullet-disc"><li>One</li><li>Two</li></ul>');
+});
+test('inline links render only safe destinations and preserve emphasis',async()=>{
+ const {safeInlineUrl}=await import('../src/text-formatting.js');
+ assert.equal(safeInlineUrl('example.com'),'https://example.com/');
+ assert.equal(safeInlineUrl('user@example.com'),'mailto:user@example.com');
+ for(const value of ['javascript:alert(1)','data:text/html,test','https://user:secret@example.com','mailto:a@example.com%0d%0abcc:other@example.com'])assert.equal(safeInlineUrl(value),'');
+ assert.equal(formatInline('[**Project**](https://example.com)'),'<a href="https://example.com/" target="_blank" rel="noopener noreferrer"><strong>Project</strong></a>');
+ assert.equal(formatInline('[Text](javascript:bad)'),'Text');
+});

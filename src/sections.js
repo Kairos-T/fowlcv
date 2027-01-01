@@ -47,7 +47,7 @@ export function inferSectionType(title) {
   return Object.keys(sectionTypes).find(type => sectionTypes[type].title.toLowerCase() === String(title).toLowerCase()) || 'custom';
 }
 export function blankEntry() {
-  return {title:'',company:'',date:'',url:'',detail:'',proficiency:'',credentialId:'',authors:'',...blankDates()};
+  return {id:globalThis.crypto?.randomUUID?.()||`entry-${Date.now()}-${Math.random().toString(36).slice(2)}`,title:'',company:'',date:'',url:'',detail:'',detailFormat:'explicit',proficiency:'',credentialId:'',authors:'',...blankDates()};
 }
 export const proficiencyLabel = value => value ? proficiencyOptions.find(([key]) => key === value)?.[1] || '' : '';
 

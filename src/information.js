@@ -1,10 +1,11 @@
 export function informationPanel(icon) {
   const faqs=[
     ['Is FowlCV free?', 'Yes. The editor, templates, editable backups, and PDF export are free. FowlCV is open source under the MIT license.'],
-    ['Where are my resumes saved?', 'In this browser on this device. There is no account or automatic cloud sync. Use Save file to download an editable JSON backup before clearing browser data, changing domains, or moving devices.'],
-    ['Can I keep different versions?', 'Yes. Choose New resume, then use the app’s resume tabs or My Resumes to switch versions. Closing an app tab keeps the resume in your library. For now, edit in one browser tab or window at a time to avoid conflicting saves.'],
+    ['Where are my resumes saved?', 'In this browser on this device. There is no account or automatic cloud sync. Use Editable backup to download an editable JSON backup before clearing browser data, changing domains, or moving devices.'],
+    ['Can I import my LinkedIn profile?', 'Yes. Choose Import LinkedIn in My Resumes, or Import from LinkedIn in Content. Paste profile text or choose your downloaded profile CSV files or ZIP archive. Review the fields and sections, then create a new resume. Photos are not imported, and existing resumes stay unchanged.'],
+    ['Can I keep different versions?', 'Yes. Choose New resume, then use the app’s resume tabs or My Resumes to switch versions. Closing an app tab keeps the resume in your library. Other tabs on this site synchronize changes. If edits conflict, a recovery copy keeps the other version.'],
     ['How do I download a PDF?', 'Choose Export PDF, then Save as PDF in your browser’s print dialog. Turn off browser headers and footers. Check the selected paper size and review all pages before sharing.'],
-    ['Can I edit a downloaded resume later?', 'Use Save file for an editable backup. To restore it, open Content and choose Open a saved resume. A PDF is your finished document; it cannot currently be imported for editing.'],
+    ['Can I edit a downloaded resume later?', 'Use Editable backup to download an editable JSON copy. Restore it through My Resumes → Restore backup. A PDF is your finished document; it cannot currently be imported for editing.'],
     ['Will applying a template replace my information?', 'Applying a template keeps your information. Import this example’s content is a separate option. You can also keep your current style settings when changing templates.'],
     ['Do links and proficiency graphics work in PDFs?', 'Email, phone, website, and social links are clickable in the exported PDF. Skills and languages can use text, circles, squares, stars, or a progress bar. Unrated entries show no rating.'],
     ['Does my information leave my browser?', 'FowlCV has no application backend or automatic resume uploads. Web fonts load from Google Fonts, and custom icon image URLs contact their providers. Your hosting provider may keep standard request logs.'],

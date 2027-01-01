@@ -1,0 +1,86 @@
+#linkedin-dialog{width:min(760px,calc(100% - 32px));max-height:calc(100dvh - 32px);padding:0;border:1px solid #ded5ea;border-radius:16px;background:#fff;color:#39313f;box-shadow:0 22px 85px #30223d35;overflow:hidden}
+#linkedin-dialog::backdrop{background:#29203180;backdrop-filter:blur(3px)}
+#linkedin-dialog[open]{display:flex;flex-direction:column}
+.linkedin-header{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;padding:26px 28px 20px;border-bottom:1px solid #eee8f4;flex-shrink:0}
+.linkedin-eyebrow{font-size:10px;text-transform:uppercase;letter-spacing:.1em;color:#775b93;margin:0 0 10px}
+.linkedin-header h2{font-size:25px;font-weight:600;letter-spacing:-.6px;margin:0 0 9px;outline:none}
+.linkedin-header p:last-child{font-size:13px;line-height:1.65;color:#74677f;margin:0}
+.linkedin-close{flex-shrink:0;width:44px;height:44px;border:1px solid #e8e0f0;border-radius:9px;color:#776487}
+.linkedin-progress{display:flex;align-items:center;gap:15px;padding:14px 28px;border-bottom:1px solid #eee8f4;background:#faf8fd;flex-shrink:0;font-size:11px;color:#81728e}
+.linkedin-progress [aria-current="step"]{color:#6843b3;font-weight:650}
+.linkedin-progress>span[aria-hidden]{color:#b3a4c1}
+.linkedin-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:22px 28px}
+#linkedin-dialog [hidden]{display:none!important}
+.linkedin-source-tabs{display:flex;gap:4px;background:#f1edf7;border-radius:9px;padding:4px;margin:0 0 23px}
+.linkedin-source-tabs button{flex:1;min-height:44px;padding:10px 12px;border-radius:6px;font-size:12px;color:#78698a}
+.linkedin-source-tabs button[aria-selected="true"]{color:#6942b5;background:#fff;box-shadow:0 1px 5px #35274114;font-weight:550}
+.linkedin-field{display:flex;flex-direction:column;gap:8px;min-width:0;font-size:12px;font-weight:500;color:#62536f;margin:0}
+.linkedin-field input,.linkedin-field textarea{width:100%;min-height:44px;border:1px solid #ddd3e8;border-radius:7px;padding:10px 12px;background:#fff;color:#3e3448;line-height:1.6;font-size:14px;font-weight:400}
+.linkedin-field textarea{resize:vertical;min-height:200px;max-height:40dvh;white-space:pre-wrap}
+.linkedin-field input::placeholder,.linkedin-field textarea::placeholder{color:#9a8ba7}
+.linkedin-help{font-size:12px;line-height:1.75;color:#786a85;margin:10px 0 17px}
+.linkedin-local-note{display:flex;align-items:flex-start;gap:8px;font-size:11px;line-height:1.8;color:#766785;background:#faf8fd;border-radius:8px;padding:13px 14px;margin:22px 0 0}
+.linkedin-local-note svg{margin-top:3px;color:#80609e}
+.linkedin-selected-files{overflow-wrap:anywhere;font-size:12px;line-height:1.7;color:#675476;margin:12px 0 0}
+.linkedin-field input[type="file"]{padding:8px;font-size:12px;background:#fbf9fe}
+.linkedin-field input[type="file"]::file-selector-button{min-height:40px;border:1px solid #d5c7e6;border-radius:5px;background:#fff;padding:7px 12px;color:#6b46ae;font:inherit;margin-right:10px;cursor:pointer}
+.linkedin-export-help{border:1px solid #e6ddec;border-radius:8px;padding:0 13px}
+.linkedin-export-help summary{padding:13px 0;min-height:44px;font-size:12px;font-weight:500;color:#6d5385;cursor:pointer}
+.linkedin-export-help p{font-size:12px;line-height:1.8;color:#756480;margin:0 0 12px}
+.linkedin-export-help a{display:inline-block;padding:6px 0 14px;font-size:12px;line-height:1.7;color:#7149b6;text-underline-offset:3px}
+.linkedin-review-heading h3{font-size:22px;font-weight:550;letter-spacing:-.4px;margin:0 0 10px;outline:none}
+.linkedin-review-heading>p{color:#7c6b89;font-size:12px;line-height:1.7;margin:0 0 22px}
+#linkedin-personal-title{font-size:14px;font-weight:600;margin:24px 0 0}
+.linkedin-personal-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px 18px}
+.linkedin-personal-grid .linkedin-field:last-child{grid-column:1/-1}
+.linkedin-warnings{padding:15px 17px;background:#faf5ea;border:1px solid #eee0be;border-radius:8px;color:#796344;margin:0 0 22px}
+.linkedin-warnings h4{font-size:12px;font-weight:650;margin:0 0 7px}
+.linkedin-warnings ul{margin:0;padding-left:18px;font-size:12px;line-height:1.8}
+.linkedin-warnings li+li{margin-top:5px}
+.linkedin-section-choices{border:0;margin:28px 0 0;padding:0;min-width:0}
+.linkedin-section-choices legend{font-size:14px;font-weight:600;padding:0;color:#51415e}
+.linkedin-review-section{border:1px solid #e7dfef;border-radius:8px;margin:0 0 12px;overflow:hidden}
+.linkedin-section-label{display:flex;align-items:center;gap:12px;min-height:60px;padding:13px 15px;cursor:pointer}
+.linkedin-section-label input{width:18px;height:18px;accent-color:var(--purple,#7655cf);flex-shrink:0}
+.linkedin-section-label>span{display:flex;align-items:center;justify-content:space-between;gap:15px;width:100%;min-width:0}
+.linkedin-section-label strong{font-size:13px;font-weight:550;color:#5e496e;overflow-wrap:anywhere}
+.linkedin-section-label small{font-size:11px;color:#8b779a;flex-shrink:0}
+.linkedin-review-section details{border-top:1px solid #f0eaf6;background:#fdfcfe}
+.linkedin-review-section summary{cursor:pointer;min-height:44px;padding:12px 15px;font-size:11px;color:#816993}
+.linkedin-entry-preview{list-style:none;padding:0 15px 15px;margin:0;max-height:320px;overflow:auto;overscroll-behavior:contain}
+.linkedin-entry-preview li{padding:12px 0;border-top:1px solid #eee7f4}
+.linkedin-entry-preview li:first-child{padding-top:4px;border-top:0}
+.linkedin-entry-preview strong,.linkedin-entry-preview span,.linkedin-entry-preview small{display:block}
+.linkedin-entry-preview strong{font-size:12px;line-height:1.6;font-weight:600;color:#5c486c}
+.linkedin-entry-preview span{font-size:12px;color:#7c688d;margin-top:3px;line-height:1.7}
+.linkedin-entry-preview small{font-size:11px;color:#8f7e9b;margin-top:4px;line-height:1.6}
+.linkedin-entry-preview p,.linkedin-text-preview{font-size:12px;color:#776783;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere}
+.linkedin-entry-preview p{margin:10px 0 0}
+.linkedin-text-preview{padding:0 15px 15px;margin:0;max-height:240px;overflow:auto}
+.linkedin-photo-note{margin-top:19px}
+.linkedin-new-resume-note{font-size:12px;line-height:1.8;color:#715a85;background:#f7f2fc;border-radius:7px;padding:12px 14px;margin:17px 0 0}
+.linkedin-error{border:1px solid #ebcdd1;background:#fff7f8;border-radius:7px;padding:12px 14px;color:#a34c5e;font-size:12px;line-height:1.7;margin:17px 0 0}
+.linkedin-status{font-size:12px;color:#816395;line-height:1.7;margin:14px 0 0}
+.linkedin-status:empty{display:none}
+.linkedin-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-shrink:0;border-top:1px solid #e9e0f1;padding:17px 28px;background:#fdfbff}
+.linkedin-footer>div{display:flex;align-items:center;gap:14px}
+.linkedin-footer button{min-height:44px}
+@media(max-width:640px){
+  #linkedin-dialog{width:100%;height:100dvh;max-width:none;max-height:100dvh;margin:0;border:0;border-radius:0}
+  .linkedin-header{padding:20px 18px 17px;gap:12px}
+  .linkedin-header h2{font-size:23px}
+  .linkedin-header p:last-child{font-size:12px}
+  .linkedin-eyebrow{font-size:9px}
+  .linkedin-progress{padding:12px 18px;font-size:11px;gap:12px}
+  .linkedin-body{padding:18px}
+  .linkedin-source-tabs{margin-bottom:19px}
+  .linkedin-source-tabs button{font-size:11px;padding:9px 7px}
+  .linkedin-field input,.linkedin-field textarea{font-size:16px}
+  .linkedin-field textarea{min-height:190px;max-height:40dvh}
+  .linkedin-personal-grid{grid-template-columns:1fr;gap:16px}
+  .linkedin-personal-grid .linkedin-field:last-child{grid-column:auto}
+  .linkedin-footer{padding:13px 18px max(13px,env(safe-area-inset-bottom));gap:10px}
+  .linkedin-footer>div{gap:10px}
+  .linkedin-footer .button{font-size:12px;padding:10px 13px}
+}
+@media print{#linkedin-dialog{display:none!important}}

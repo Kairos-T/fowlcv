@@ -35,8 +35,9 @@ export function formatResumeDate(value, format='short') {
 }
 export function formatDateRange(value, format='short') {
   const entry = normalizeEntryDates(value);
-  const start = formatResumeDate(entry.startDate,format);
-  const end = entry.current ? 'Present' : formatResumeDate(entry.endDate,format);
+  const display=entry.datePrecision==='year'?'year':format;
+  const start = formatResumeDate(entry.startDate,display);
+  const end = entry.current ? 'Present' : formatResumeDate(entry.endDate,display);
   if (start && end) return `${start} — ${end}`;
   return start || end || entry.date;
 }
@@ -46,6 +47,10 @@ export function dateRangeError(entry) {
   return serial(entry.endDate) <= serial(entry.startDate) ? 'End date must be after start date.' : '';
 }
 export function convertDatePrecision(entry, precision) {
-  const convert = value => !value ? '' : precision === 'year' ? value.slice(0,4) : value.length === 4 ? `${value}-01` : value;
+  // Year-only is a display choice; switching it off must restore the original months.
+  const convert = value => !value ? '' : precision === 'month'&&value.length===4 ? `${value}-01` : value;
   return {...entry, date:'', datePrecision:precision, startDate:convert(entry.startDate), endDate:convert(entry.endDate)};
+}
+export function dateInputValue(value,previous,precision){
+  return precision==='year'&&/^\d{4}$/.test(value)&&/^\d{4}-\d{2}$/.test(previous||'')?value+previous.slice(4):value;
 }

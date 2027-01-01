@@ -1,4 +1,7 @@
+import { templatePurposes, purposeForTemplate, templateSearchTerms, searchTokens } from './template-purposes.js';
+export { templatePurposes, purposeForTemplate };
 import { listIndent } from './text-formatting.js';
+import { normalizeEditorLayout } from './editor-layout.js';
 import { ratingStyles, ratingSteps, ratingValue } from './ratings.js';
 import { fontFamilies } from './fonts.js';
 import { defaultSectionOrder, normalizeSectionOrder, normalizeSectionColumns } from './layout.js';
@@ -142,12 +145,14 @@ const presets = {
 };
 export function getTemplatePreset(id) { return {...baseStyle,...presets[id]}; }
 export function templateStyleSettings(id, currentStyle, keepCurrent) {
-  return keepCurrent ? {} : getTemplatePreset(id);
+  return keepCurrent ? {} : {...getTemplatePreset(id),layoutSettings:normalizeEditorLayout({}),sectionSpacingOverrides:{}};
 }
-export function filterTemplates(query = '', category = 'All') {
-  const search = query.trim().toLowerCase();
-  return templates.filter(([,name,description,group]) =>
-    (category === 'All' || category === group) && `${name} ${description} ${group}`.toLowerCase().includes(search));
+export function filterTemplates(query='',category='All',purpose='All') {
+  const words=searchTokens(query);
+  return templates.filter(([id,name,description,group])=>{
+    const text=searchTokens(`${name} ${description} ${group} ${templateSearchTerms(id)}`).join(' ');
+    return (category==='All'||category===group)&&(purpose==='All'||purposeForTemplate(id)===purpose)&&words.every(word=>text.includes(word));
+  });
 }
 export const bulletStyles = [
   ['disc', '• Dot'], ['circle', '◦ Circle'], ['square', '▪ Square'],
@@ -159,7 +164,7 @@ export const platforms = [
 ];
 const oneOf = (value, options, fallback) => options.includes(value) ? value : fallback;
 const text = value => typeof value === 'string' ? value : '';
-const entry = value => ({detailIndent:listIndent(value?.detailIndent),...Object.fromEntries(Object.keys(blankEntry()).map(key => [key, text(value?.[key])])), ...normalizeEntryDates(value)});
+const entry = (value,index=0) => ({...Object.fromEntries(Object.keys(blankEntry()).map(key => [key, text(value?.[key])])),id:/^[\w-]{1,128}$/.test(value?.id||'')?value.id:`entry-${index}`,detailIndent:listIndent(value?.detailIndent),detailFormat:value?.detailFormat==='explicit'?'explicit':'legacy',keepTogether:value?.keepTogether!==false,...normalizeEntryDates(value)});
 
 // Merge older local saves and portable files into the current document shape.
 export function normalizeResume(data, defaults) {
@@ -175,6 +180,8 @@ export function normalizeResume(data, defaults) {
     if (Number.isFinite(data[key])) result[key] = Math.min(max, Math.max(min, data[key]));
   }
   result.summaryIndent=listIndent(data.summaryIndent);
+  result.summaryFormat=data.summaryFormat==='explicit'?'explicit':'legacy';
+  result.layoutSettings=normalizeEditorLayout(data.layoutSettings);
   result.showPhoto=typeof data.showPhoto==='boolean'?data.showPhoto:true;
   result.photoSettings=normalizePhotoSettings(data.photoSettings);
   result.dateFormat=oneOf(data.dateFormat,dateFormats.map(([key])=>key),'short');
@@ -199,20 +206,22 @@ export function normalizeResume(data, defaults) {
     platform: oneOf(profile?.platform, platforms.map(([id]) => id), 'link'),
     label: text(profile?.label), url: text(profile?.url), showIcon: data.sectionIcons?profile?.showIcon!==false:result.showIcons&&profile?.showIcon!==false, iconUrl:safeIconUrl(text(profile?.iconUrl)),
   }));
-  const sectionIdMap=new Map();
+  const sectionIdMap=new Map(),usedSectionIds=new Set();
   result.customSections = (Array.isArray(data.customSections) ? data.customSections : []).map((section, i) => {
-    if(typeof section?.id==='string'&&!defaultSectionOrder.includes(section.id)&&!sectionIdMap.has(section.id))sectionIdMap.set(section.id,`section-${i}`);
+    let stableId=typeof section?.id==='string'&&/^[\w-]{1,128}$/.test(section.id)&&!defaultSectionOrder.includes(section.id)&&!usedSectionIds.has(section.id)?section.id:`section-${i}`;
+    while(usedSectionIds.has(stableId))stableId+='-copy';usedSectionIds.add(stableId);
+    if(typeof section?.id==='string'&&!sectionIdMap.has(section.id))sectionIdMap.set(section.id,stableId);
     const type = oneOf(section?.type, Object.keys(sectionTypes), inferSectionType(section?.title));
     return {
-      id: `section-${i}`, type, showIcon:typeof section?.showIcon==='boolean'?section.showIcon:result.showIcons, title: text(section?.title) || 'Untitled section',
+      id: stableId, type, showIcon:typeof section?.showIcon==='boolean'?section.showIcon:result.showIcons, title: text(section?.title) || 'Untitled section',
       visible: section?.visible !== false,
       visualStyle: oneOf(section?.visualStyle, ratingStyles.map(([key])=>key), 'text'),
       visualSteps: ratingSteps(section?.visualSteps),
       showLevelLabel: section?.showLevelLabel !== false,
       format: oneOf(section?.format, ['bullets','paragraph'], 'bullets'),
       bullet: oneOf(section?.bullet, bulletStyles.map(([id]) => id), 'disc'),
-      entries: (Array.isArray(section?.entries) ? section.entries : []).map(value => {
-        const item = entry(value);
+      entries: (Array.isArray(section?.entries) ? section.entries : []).map((value,index) => {
+        const item = entry(value,index);
         item.proficiency = oneOf(item.proficiency, proficiencyOptions.map(([key]) => key), '');
         return item;
       }),
@@ -222,6 +231,8 @@ export function normalizeResume(data, defaults) {
   result.sectionOrder=normalizeSectionOrder(Array.isArray(data.sectionOrder)?data.sectionOrder.map(remap):[],result.customSections);
   const mappedColumns=Object.fromEntries(Object.entries(data.sectionColumns&&typeof data.sectionColumns==='object'?data.sectionColumns:{}).map(([id,column])=>[remap(id),column]));
   result.sectionColumns=normalizeSectionColumns(mappedColumns,result.customSections);
+  result.sectionSpacingOverrides=Object.fromEntries(Object.entries(data.sectionSpacingOverrides&&typeof data.sectionSpacingOverrides==='object'?data.sectionSpacingOverrides:{}).map(([id,value])=>[remap(id),value]).filter(([id,value])=>result.sectionOrder.includes(id)&&typeof value==='number'&&Number.isFinite(value)).map(([id,value])=>[id,Math.min(60,Math.max(0,value))]));
+  result.pageBreakBefore=[...new Set((Array.isArray(data.pageBreakBefore)?data.pageBreakBefore:[]).map(remap))].filter(id=>result.sectionOrder.includes(id));
   for(const line of text(data.links).split('\n').map(line=>line.trim()).filter(Boolean)){
     const match=line.match(/^([^:]+):\s+(.*)$/),url=match?match[2].trim():line,label=match?match[1].trim():line;
     if(!result.profiles.some(profile=>profile.url===url&&profile.label===label))result.profiles.push({platform:inferredIcon(line),label,url,showIcon:result.sectionIcons.links,iconUrl:''});

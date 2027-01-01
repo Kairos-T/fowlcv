@@ -1,4 +1,5 @@
 export const settingsIndex = [
+  {id:'linkedin-import',label:'Import from LinkedIn',description:'Paste your profile or upload your LinkedIn data export.',path:'Import',keywords:'linkedin import profile csv zip archive upload',action:'linkedin'},
   {id:'library',label:'My resumes',description:'See and open all your saved resumes.',path:'My resumes',keywords:'my resumes library versions other previous switch tabs',action:'library'},
   {id:'new-resume',label:'Create a new resume',description:'Start a separate resume with editable example information.',path:'New resume',keywords:'new create resume another version',action:'new-resume'},
   {id:'reorder',label:'Reorder sections',description:'Arrange sections and choose their columns.',path:'Design / Layout',keywords:'reorder rearrange order arrange move sort drag drop sections position',tab:'design',design:'layout',target:'#section-order'},

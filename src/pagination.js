@@ -1,6 +1,6 @@
 // Lay out the same page fragments for the preview and for printing. Measurements
 // are made at the document's fixed paper width, independently of preview zoom.
-export function paginateResume({root, html, pageStyle, template, columns, paper, margin, sectionColumns = {}}) {
+export function paginateResume({root, html, pageStyle, template, columns, paper, margin, sectionColumns = {}, pageBreakBefore = []}) {
   const width=paper==='A4'?595:612, height=paper==='A4'?842:792;
   const source=document.createElement('div');source.innerHTML=html;
   const header=source.querySelector('.resume-header');
@@ -32,6 +32,10 @@ export function paginateResume({root, html, pageStyle, template, columns, paper,
   function paginateStream(stream,key,startingPage=0) {
     let pageIndex=startingPage;
     for(const originalSection of stream) {
+      if(pageBreakBefore.includes(originalSection.dataset.sectionId)){
+        const frame=frameAt(pageIndex);
+        if(frame.page.querySelector('.resume-header')||Object.values(frame.targets).some(target=>target.children.length))pageIndex++;
+      }
       const heading=originalSection.querySelector(':scope > h3');
       let placedSection=false;
       function shell(frame) {
@@ -85,14 +89,15 @@ export function paginateResume({root, html, pageStyle, template, columns, paper,
         if(fits(frameAt(pageIndex),key)){mark(path,node);return}
         clone.remove();
         const inEntry=path.some(ancestor=>ancestor.classList?.contains('resume-entry'));
-        if(!inEntry&&fitsFresh(node,path)){
+        const preferWholeEntry=!node.classList?.contains('resume-entry')||node.dataset.keepTogether!=='false';
+        if(!inEntry&&preferWholeEntry&&fitsFresh(node,path)){
           nextPage();parentFor(path).append(node.cloneNode(true));mark(path,node);return;
         }
         if(node.nodeType===3){placeText(node,path);return}
         if(node.classList?.contains('resume-entry')){
           // Reserve enough room for the job/project heading and its first lines.
           const sample=node.cloneNode(false);
-          for(const child of node.children){if(child.tagName==='UL'||child.classList.contains('entry-paragraphs'))break;sample.append(child.cloneNode(true))}
+          for(const child of node.children){if(child.tagName==='UL'||child.classList.contains('entry-paragraphs')||child.classList.contains('formatted-copy'))break;sample.append(child.cloneNode(true))}
           const firstLines=document.createElement('div');firstLines.style.height='32px';sample.append(firstLines);
           parentFor(path).append(sample);const room=fits(frameAt(pageIndex),key);sample.remove();if(!room)nextPage();
         }

@@ -1,18 +1,24 @@
+import { bindInformationCompanion, disposeInformationCompanion } from './chick-companion.js';
+import { linkedinDialog, bindLinkedInImport, openLinkedInImport } from './linkedin-ui.js';
+import { duplicateResumeData, resumeCollectionBackup, readResumeBackup } from './workspace-actions.js';
+import { editorLayoutStyle, advancedLayoutControls, bindEditorLayoutControls, entryMoveControls, entryTextOptions, sectionPageBreakControl, moveEntry } from './editor-layout.js';
 import { formatInline, formattedText, bindTextFormatting, listIndent } from './text-formatting.js';
 import { informationPanel } from './information.js';
+import { createGalleryPreviewQueue, isCompactInterface } from './gallery-ui.js';
 import { ratingStyles, ratingSteps, ratingValue, isRatingStyle, ratingMarkup } from './ratings.js';
 import { appBasePath } from './site.js';
 import { sampleResumeVariants, exampleExtraPoints, templateExamplePack } from './examples.js';
 import { fontGroups } from './fonts.js';
-import { loadResumeLibrary, persistResumeLibrary, starterResume, nextResumeTitle, appendResume } from './resume-library.js';
+import { loadResumeLibrary, persistResumeLibrary, synchronizeResumeLibrary, documentKeyPrefix, libraryKey, starterResume, nextResumeTitle, appendResume } from './resume-library.js';
 import { defaultSectionOrder, columnOptions, normalizeSectionOrder, normalizeSectionColumns, orderedSections, moveSection as moveLayoutSection, dropSection } from './layout.js';
 import { settingsIndex, searchSettings, helpSteps } from './navigation.js';
 import { paginateResume } from './pagination.js';
 import { sectionTypes, proficiencyOptions, proficiencyLabel, blankEntry, defaultSectionTitles } from './sections.js';
-import { normalizeEntryDates, formatDateRange as formatEntryDates, dateRangeError, convertDatePrecision, dateFormats } from './dates.js';
+import { normalizeEntryDates, formatDateRange as formatEntryDates, dateRangeError, convertDatePrecision, dateInputValue, dateFormats } from './dates.js';
 import { templates, templateCategories, filterTemplates, featuredTemplateIds, templateStyleSettings, defaultPhotoSettings, normalizePhotoSettings, bulletStyles, platforms, normalizeResume, skillItems, safeUrl, safeIconUrl, inferredIcon } from './options.js';
 const icons={feather:'<path d="M20 3c-5-2-13 2-13 9v5h5c7 0 11-9 8-14Z"/><path d="m4 21 12-12M7 14h5"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',sliders:'<path d="M4 7h6m4 0h6M4 17h10m4 0h2"/><circle cx="12" cy="7" r="2"/><circle cx="16" cy="17" r="2"/>',file:'<path d="M14 2H5v20h14V7Z M14 2v6h5M8 12h8m-8 4h8"/>',download:'<path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/>',check:'<path d="m5 12 4 4L19 6"/>',chevron:'<path d="m9 5 7 7-7 7"/>',plus:'<path d="M12 5v14M5 12h14"/>',eye:'<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',github:'<path d="M9 19c-5 1-5-3-7-3m14 6v-4a4 4 0 0 0-1-3c4 0 7-2 7-6a5 5 0 0 0-1-4 5 5 0 0 0 0-4s-2 0-4 2a14 14 0 0 0-8 0C7 1 5 1 5 1a5 5 0 0 0 0 4 5 5 0 0 0-1 4c0 4 3 6 7 6a4 4 0 0 0-1 3v4"/>',undo:'<path d="M3 10h12a6 6 0 0 1 0 12M3 10l5-5M3 10l5 5"/>',mail:'<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m2 5 10 8L22 5"/>',spark:'<path d="m12 2 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 5m0 3h.01"/>'};
 Object.assign(icons, {
+  dice:'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="16" cy="8" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/><circle cx="8" cy="16" r="1" fill="currentColor" stroke="none"/><circle cx="16" cy="16" r="1" fill="currentColor" stroke="none"/>',
   chicken: '<path d="M13 7c-2-2-1-5 1-4 0-3 4-2 4 0 3-1 4 3 1 5"/><path d="M13 7c-2 1-3 3-3 6-3 1-5-1-7-3 0 6 3 10 8 10s8-3 8-7V8c-2-2-4-2-6-1Z"/><path d="m19 9 3 2-3 1M10 20v3m5-3v3"/><path data-chicken-wing d="M7 15c1 2 3 3 5 1"/><circle cx="16" cy="10" r=".7" fill="currentColor" stroke="none"/>',
   grip: '<circle cx="8" cy="5" r="1"/><circle cx="16" cy="5" r="1"/><circle cx="8" cy="12" r="1"/><circle cx="16" cy="12" r="1"/><circle cx="8" cy="19" r="1"/><circle cx="16" cy="19" r="1"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v.1"/>',
@@ -35,7 +41,7 @@ Object.assign(icons, {
 });
 const icon=(name,size=20)=>`<svg ${name==='chicken'?'data-chicken-icon':''} width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]||icons.link||icons.file}</svg>`;
 const initial={title:'Product Designer Resume',name:'John Doe',role:'Product Designer',email:'john.doe@example.com',phone:'+1 (415) 555-0128',location:'San Francisco, CA',website:'johndoe.example',photo:'',showPhoto:true,photoSettings:{...defaultPhotoSettings},dateFormat:'short',summaryIndent:13,summary:'Thoughtful product designer with 6+ years of experience turning complex problems into simple, intuitive digital experiences. I bring a balance of systems thinking, visual craft, and a deep curiosity about people.',experience:[{title:'Senior Product Designer',company:'Linear',date:'2022 — Present',detail:'Led end-to-end design for core collaboration features, helping teams plan and build better products.\nPartnered with engineering and product to ship a redesigned workspace, increasing activation by 24%.\nBuilt and maintained a design system used across 3 product teams.'},{title:'Product Designer',company:'Notion',date:'2019 — 2022',detail:'Designed intuitive tools that helped people organize their work and bring ideas to life.\nConducted user research and translated insights into thoughtful product improvements.\nCollaborated with a cross-functional team from early concept to launch.'}],education:[{title:'BFA, Interaction Design',company:'California College of the Arts',date:'2015 — 2019',detail:'Graduated with distinction'}],skills:'Product strategy, User research, Interaction design, Visual design, Prototyping, Design systems, Figma, FigJam, HTML & CSS',links:'LinkedIn: linkedin.com/in/johndoe\nPortfolio: johndoe.example',font:'Inter',size:10,margin:38,spacing:1.55,columns:1,color:'#333333',template:'minimal',paper:'A4',showIcons:false,sectionIcons:{personal:false,summary:false,experience:false,education:false,skills:false,links:false},profiles:[],skillFormat:'tags',skillSteps:6,skillRatings:{},skillShowLevelLabel:true,skillBullet:'disc',customSections:[],sectionOrder:[...defaultSectionOrder],sectionColumns:{},sectionTitles:{...defaultSectionTitles},visible:{summary:true,experience:true,education:true,skills:true,links:false}};
-const firstVisit=!localStorage.getItem('fowlcv-library')&&!localStorage.getItem('fowlcv-document');
+const firstVisit=!localStorage.getItem(libraryKey)&&!localStorage.getItem('fowlcv-document')&&!Object.keys(localStorage).some(key=>key.startsWith(documentKeyPrefix));
 let library=loadResumeLibrary(localStorage,initial);
 let state=structuredClone(library.documents.find(record=>record.id===library.activeId).data);
 let librarySaveError=false;const resumeViews=new Map();
@@ -51,9 +57,9 @@ let tourStep=-1, tourPositionFrame=0, mobilePreviewExpanded=false;
 let zoomMode='fit-width';
 let tab=library.openIds.includes(library.activeId)?'design':'resumes', design='layout', expanded='personal', zoom=100, history=[], future=[];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function save(){const record=library.documents.find(record=>record.id===library.activeId);record.data=structuredClone(state);record.revision=(record.revision||0)+1;persistLibraryStatus();refreshResumeTabTitles()}
+function save(){const record=library.documents.find(record=>record.id===library.activeId);if(!record)return;record.data=structuredClone(state);persistLibraryStatus();refreshResumeTabTitles()}
 function change(key,value){history.push(JSON.stringify(state));future=[];if(typeof key==='object')Object.assign(state,key);else state[key]=value;documentRevision++;snapshotCache.clear();state.sectionOrder=normalizeSectionOrder(state.sectionOrder,state.customSections);state.sectionColumns=normalizeSectionColumns(state.sectionColumns,state.customSections);state.showIcons=iconFlags().every(Boolean);save();renderPreview();syncIconControls();}
-function field(label,key,multi=false){return `<label class="field">${label}${multi?`<textarea data-field="${key}" data-list-indent="${listIndent(state.summaryIndent)}" rows="4">${esc(state[key])}</textarea>`:`<input data-field="${key}" value="${esc(state[key])}">`}</label>`}
+function field(label,key,multi=false){return `<label class="field">${label}${multi?`<textarea data-field="${key}" data-format-mode="${esc(state[`${key}Format`]||'legacy')}" data-list-indent="${listIndent(state.summaryIndent)}" rows="4">${esc(state[key])}</textarea>`:`<input data-field="${key}" value="${esc(state[key])}">`}</label>`}
 function capturePreviewScroll(){
   const stage=document.querySelector('.paper-stage'),root=document.getElementById('resume');
   return stage&&root?{top:stage.scrollTop,left:stage.scrollLeft,zoom:parseFloat(getComputedStyle(root).zoom)||1,resume:document.getElementById('resume-workspace')?.getAttribute('aria-labelledby')}:null;
@@ -65,8 +71,8 @@ function restorePreviewScroll(previous){
   restore();requestAnimationFrame(restore);
 }
 function editorViewKey(){return `${library.activeId}:${tab}:${tab==='design'?design:''}`}
-function render(){const previousPreview=capturePreviewScroll();const oldEditor=document.querySelector('.editor'),oldScroll=oldEditor?.scrollTop||0,oldKey=oldEditor?.dataset.viewKey;document.querySelector('#app').innerHTML=`<header class="topbar"><a class="brand" href="${esc(appBasePath)}">${icon('chicken',30)}<span>fowl<span class="brand-light">cv</span></span><span class="beta">beta</span></a><div class="document-title"><input aria-label="Resume name" id="document-title" value="${esc(state.title)}"><span class="save-state">${icon('check',14)} All changes saved</span></div><div class="header-actions" ${tab==='information'?'hidden':''}><button class="button subtle" id="save-file">${icon('download',17)}<span>Save file</span></button><button class="button primary" id="export">${icon('download',17)} Export PDF</button></div></header>${resumeTabsMarkup()}<div class="workspace ${mobilePreviewExpanded?'preview-expanded':''}" id="resume-workspace" role="tabpanel" aria-labelledby="tab-${library.activeId}"><aside class="rail"><div class="rail-main">${[['content','file','Content'],['design','sliders','Design'],['templates','grid','Templates'],['resumes','folder','My Resumes']].map(([id,i,l])=>`<button class="rail-button ${tab===id?'active':''}" data-tab="${id}">${icon(i,22)}<span>${l}</span></button>`).join('')}</div><div class="rail-secondary"><button class="rail-button ${tab==='information'?'active':''}" data-tab="information">${icon('info',21)}<span>Information</span></button><button class="rail-button" id="help">${icon('help',21)}<span>Help</span></button></div></aside>${tab==='information'?informationPanel(icon):tab==='resumes'?resumesPanel():`<aside class="editor" data-view-key="${editorViewKey()}">${settingsSearchMarkup()}<div class="editor-heading"><h1>${tab==='design'?'Make it yours.':tab==='content'?'Tell your story.':'A strong start.'}</h1><p>${tab==='design'?'Small details. A big first impression.':tab==='content'?'Your experience, in your own words.':'Find a layout that feels like you.'}</p></div>${tab==='design'?designPanel():tab==='content'?contentPanel():templatePanel()}<div class="editor-footer"><button class="chicken-button" data-chicken-button aria-label="Make the chicken hop">${icon('chicken',17)}</button><span>Your story. We’ll handle the rest.</span></div></aside><main class="preview-area" tabindex="0" aria-label="Resume preview. Use Control or Command plus or minus to zoom the resume."><div class="preview-toolbar"><button class="icon-button mobile-preview-toggle" id="toggle-mobile-preview" aria-label="${mobilePreviewExpanded?'Back to editor':'Expand preview'}">${icon('expand',17)}</button><div class="preview-label">${icon('eye',17)}<span>Live preview</span><span class="live-dot"></span></div><div class="preview-tools"><button class="icon-button" id="undo" aria-label="Undo" ${!history.length?'disabled':''}>${icon('undo',16)}</button><button class="icon-button redo" id="redo" aria-label="Redo" ${!future.length?'disabled':''}>${icon('undo',16)}</button><span class="tool-divider"></span><button class="icon-button" id="zoom-out" aria-label="Zoom out">−</button><span id="zoom-label">${zoom}%</span><button class="icon-button" id="zoom-in" aria-label="Zoom in">+</button><select id="zoom-fit-mode" aria-label="Preview zoom mode"><option value="fit-width" ${zoomMode==='fit-width'?'selected':''}>Fit width</option><option value="fit-page" ${zoomMode==='fit-page'?'selected':''}>Fit page</option><option value="manual" ${zoomMode==='manual'?'selected':''}>Custom</option></select><span class="tool-divider"></span><button class="paper-button" id="paper-toggle">${state.paper} ${icon('chevron',12)}</button></div></div><div class="preview-page-status"><strong id="preview-page-summary">1 A4 page</strong></div><div class="paper-stage"><div id="resume"></div></div><div class="preview-bottom"><span><span class="live-dot"></span> Looking good. Let your experience do the talking.</span><span id="page-count">1 page</span></div></main>`}</div><footer class="app-footer"><span>Your next chapter. We’ll help you get there.</span><span>${icon('github',14)} Open source & free forever <span class="footer-divider">|</span> ${icon('check',14)} Your data stays in your browser</span></footer><div id="toast" role="status"></div><input type="file" id="import-input" accept="application/json" hidden>${galleryDialog()}${photoDialog()}`;bind();renderPreview();if(oldKey===editorViewKey()&&document.querySelector('.editor'))document.querySelector('.editor').scrollTop=oldScroll;restorePreviewScroll(previousPreview);if(tourStep>=0)requestAnimationFrame(positionTour);if(librarySaveError)persistLibraryStatus()}
-function designPanel(){return `<div class="segmented design-tabs">${['layout','typography','color'].map(t=>`<button class="${design===t?'selected':''}" data-design="${t}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div><div class="panel-body">${design==='layout'?`<section class="control-section"><div class="section-label"><h2>Template</h2><button class="text-button" id="browse">Browse all ${icon('chevron',12)}</button></div><button class="current-template" id="template-select"><div class="mini-paper"><b></b><i></i><hr><i></i><i></i><hr><i></i><i></i></div><span><strong>${templates.find(([id])=>id===state.template)[1]}</strong><small>${templates.find(([id])=>id===state.template)[2]}</small><span class="template-tag">${state.template==='modern'?'Modern':'Professional'}</span></span>${icon('chevron',16)}</button></section><section class="control-section" id="page-layout"><h2>Page layout</h2><label class="control-label">Paper size</label><div class="segmented">${['A4','Letter'].map(p=>`<button data-paper="${p}" class="${state.paper===p?'selected':''}">${p}<small>${p==='A4'?'210 × 297 mm':'8.5 × 11 in'}</small></button>`).join('')}</div><label class="control-label">Columns</label><div class="segmented columns" id="columns-control">${[1,2].map(n=>`<button data-columns="${n}" class="${state.columns===n?'selected':''}"><span class="column-icon ${n===2?'two':''}"></span>${n===1?'One column':'Two columns'}</button>`).join('')}</div></section>${reorderPanel()}<section class="control-section"><div class="section-label"><h2>Spacing</h2><button class="text-button muted" id="reset-spacing">Reset</button></div>${range('Page margins','margin',20,65,1,'pt')}${range('Section spacing','spacing',1.1,2,0.05,'×')}<div class="tip">${icon('spark',17)}<p>A little breathing room goes a long way.<br>Keep margins balanced for an easy read.</p></div></section>`:design==='typography'?`<section class="control-section"><h2>Typography</h2><label class="field">Font family<select id="font-select">${fontGroups.map(([group,families])=>`<optgroup label="${group}">${families.map(font=>`<option value="${font}" ${state.font===font?'selected':''}>${font}</option>`).join('')}</optgroup>`).join('')}</select></label>${range('Font size','size',8,14,0.5,'pt')}<p class="field-hint">Scales your whole resume, keeping names, headings, and details in proportion.</p><label class="field">Date format<select data-date-format>${selectOptions(dateFormats,state.dateFormat)}</select></label><p class="field-hint">Applies across the resume. Dates with no month stay year-only.</p><p class="font-sample" style="font-family:${state.font};font-size:${state.size*2.8}px">Good design tells<br>a clear story.</p></section>`:`<section class="control-section"><h2>Accent color</h2><p class="section-description">A small touch of personality for headings and details.</p><div class="swatches">${['#333333','#7354cc','#2b6571','#294c79','#8b4c48','#467350'].map(c=>`<button class="swatch ${state.color===c?'chosen':''}" style="--swatch:${c}" data-color="${c}" aria-label="Use ${c}">${state.color===c?icon('check',16):''}</button>`).join('')}</div><label class="field">Custom color<input type="color" id="custom-color" value="${state.color}"></label></section>`}</div>`}
+function render(){disposeInformationCompanion();const previousPreview=capturePreviewScroll();const oldEditor=document.querySelector('.editor'),oldScroll=oldEditor?.scrollTop||0,oldKey=oldEditor?.dataset.viewKey;document.querySelector('#app').innerHTML=`<header class="topbar"><a class="brand" href="${esc(appBasePath)}">${icon('chicken',30)}<span>fowl<span class="brand-light">cv</span></span><span class="beta">beta</span></a><div class="document-title"><input aria-label="Resume name" id="document-title" value="${esc(state.title)}"><span class="save-state">${icon('check',14)} All changes saved</span></div><div class="header-actions" ${tab==='information'?'hidden':''}><button class="button subtle" id="save-file">${icon('download',17)}<span>Editable backup</span></button><button class="button primary" id="export">${icon('download',17)} Export PDF</button></div></header>${resumeTabsMarkup()}<div class="workspace ${mobilePreviewExpanded?'preview-expanded mobile-preview':'mobile-edit'}" id="resume-workspace" role="tabpanel" aria-labelledby="tab-${library.activeId}"><aside class="rail"><div class="rail-main">${[['content','file','Content'],['design','sliders','Design'],['templates','grid','Templates'],['resumes','folder','My Resumes']].map(([id,i,l])=>`<button class="rail-button ${tab===id?'active':''}" data-tab="${id}">${icon(i,22)}<span>${l}</span></button>`).join('')}</div><div class="rail-secondary"><button class="rail-button ${tab==='information'?'active':''}" data-tab="information">${icon('info',21)}<span>Information</span></button><button class="rail-button" id="help">${icon('help',21)}<span>Help</span></button></div></aside>${tab==='information'?informationPanel(icon):tab==='resumes'?resumesPanel():`<aside class="editor" data-view-key="${editorViewKey()}">${settingsSearchMarkup()}<div class="editor-heading"><div class="editor-heading-text"><h1>${tab==='design'?'Make it yours.':tab==='content'?'Tell your story.':'A strong start.'}</h1><p>${tab==='design'?'Small details. A big first impression.':tab==='content'?'Your experience, in your own words.':'Find a layout that feels like you.'}</p></div><button type="button" class="button subtle" id="mobile-preview-action">${icon('eye',17)} Preview</button></div>${tab==='design'?designPanel():tab==='content'?contentPanel():templatePanel()}<div class="editor-footer"><button class="chicken-button" data-chicken-button aria-label="Make the chicken hop">${icon('chicken',17)}</button><span>Your story. We’ll handle the rest.</span></div></aside><main class="preview-area" tabindex="0" aria-label="Resume preview. Use Control or Command plus or minus to zoom the resume."><div class="preview-toolbar"><button class="icon-button mobile-preview-toggle" id="toggle-mobile-preview" aria-label="${mobilePreviewExpanded?'Back to editor':'Expand preview'}">${icon('chevron',17)}<span>Back to editing</span></button><div class="preview-label">${icon('eye',17)}<span>Live preview</span><span class="live-dot"></span></div><div class="preview-tools"><button class="icon-button" id="undo" aria-label="Undo" ${!history.length?'disabled':''}>${icon('undo',16)}</button><button class="icon-button redo" id="redo" aria-label="Redo" ${!future.length?'disabled':''}>${icon('undo',16)}</button><span class="tool-divider"></span><button class="icon-button" id="zoom-out" aria-label="Zoom out">−</button><span id="zoom-label">${zoom}%</span><button class="icon-button" id="zoom-in" aria-label="Zoom in">+</button><select id="zoom-fit-mode" aria-label="Preview zoom mode"><option value="fit-width" ${zoomMode==='fit-width'?'selected':''}>Fit width</option><option value="fit-page" ${zoomMode==='fit-page'?'selected':''}>Fit page</option><option value="manual" ${zoomMode==='manual'?'selected':''}>Custom</option></select><span class="tool-divider"></span><button class="paper-button" id="paper-toggle">${state.paper} ${icon('chevron',12)}</button></div></div><div class="preview-page-status"><strong id="preview-page-summary">1 A4 page</strong></div><div class="paper-stage"><div id="resume"></div></div><div class="preview-bottom" hidden><span id="page-count">1 page</span></div></main>`}</div><footer class="app-footer"><span>Your next chapter. We’ll help you get there.</span><span>${icon('github',14)} Open source & free forever <span class="footer-divider">|</span> ${icon('check',14)} Your data stays in your browser</span></footer><div id="toast" role="status"></div><input type="file" id="import-input" accept="application/json" hidden>${galleryDialog()}${photoDialog()}${linkedinDialog(icon)}`;bind();renderPreview();if(oldKey===editorViewKey()&&document.querySelector('.editor'))document.querySelector('.editor').scrollTop=oldScroll;restorePreviewScroll(previousPreview);if(tourStep>=0)requestAnimationFrame(positionTour);if(librarySaveError)persistLibraryStatus()}
+function designPanel(){return `<div class="segmented design-tabs">${['layout','typography','color'].map(t=>`<button class="${design===t?'selected':''}" data-design="${t}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div><div class="panel-body">${design==='layout'?`<section class="control-section"><div class="section-label"><h2>Template</h2><button class="text-button" id="browse">Browse all ${icon('chevron',12)}</button></div>${currentTemplateCard()}</section><section class="control-section" id="page-layout"><h2>Page layout</h2><label class="control-label">Paper size</label><div class="segmented">${['A4','Letter'].map(p=>`<button data-paper="${p}" class="${state.paper===p?'selected':''}">${p}<small>${p==='A4'?'210 × 297 mm':'8.5 × 11 in'}</small></button>`).join('')}</div><label class="control-label">Columns</label><div class="segmented columns" id="columns-control">${[1,2].map(n=>`<button data-columns="${n}" class="${state.columns===n?'selected':''}"><span class="column-icon ${n===2?'two':''}"></span>${n===1?'One column':'Two columns'}</button>`).join('')}</div></section>${reorderPanel()}<section class="control-section"><div class="section-label"><h2>Spacing</h2><button class="text-button muted" id="reset-spacing">Reset</button></div>${range('Page margins','margin',20,65,1,'pt')}${range('Overall spacing','spacing',1.1,2,0.05,'×')}${advancedLayoutControls(state,'layout')}<div class="tip">${icon('spark',17)}<p>A little breathing room goes a long way.<br>Keep margins balanced for an easy read.</p></div></section>`:design==='typography'?`<section class="control-section"><h2>Typography</h2><label class="field">Font family<select id="font-select">${fontGroups.map(([group,families])=>`<optgroup label="${group}">${families.map(font=>`<option value="${font}" ${state.font===font?'selected':''}>${font}</option>`).join('')}</optgroup>`).join('')}</select></label>${range('Font size','size',8,14,0.5,'pt')}${advancedLayoutControls(state,'typography')}<p class="field-hint">Sets the base size. Advanced typography can override names and headings.</p><label class="field">Date format<select data-date-format>${selectOptions(dateFormats,state.dateFormat)}</select></label><p class="field-hint">Applies across the resume. Dates with no month stay year-only.</p><p class="font-sample" style="font-family:'${state.font}';font-size:${state.size*2.8}px">Good design tells<br>a clear story.</p></section>`:`<section class="control-section"><h2>Accent color</h2><p class="section-description">A small touch of personality for headings and details.</p><div class="swatches">${['#333333','#7354cc','#2b6571','#294c79','#8b4c48','#467350'].map(c=>`<button class="swatch ${state.color===c?'chosen':''}" style="--swatch:${c}" data-color="${c}" aria-label="Use ${c}">${state.color===c?icon('check',16):''}</button>`).join('')}</div><label class="field">Custom color<input type="color" id="custom-color" value="${state.color}"></label></section>`}</div>`}
 function range(label,key,min,max,step,unit){return `<div class="range-control"><div class="range-heading"><label for="${key}">${label}</label>${key==='size'?`<button class="text-button" id="reset-size">Reset to ${initial.size} pt</button>`:''}</div><output id="${key}-value">${state[key]} <span>${unit}</span></output><input type="range" id="${key}" min="${min}" max="${max}" step="${step}" value="${state[key]}" data-range="${key}" data-unit="${unit}"><div class="range-labels"><span>${key==='margin'?'Narrow':key==='size'?'Small':'Compact'}</span><span>${key==='margin'?'Wide':key==='size'?'Large':'Relaxed'}</span></div></div>`}
 function selectOptions(options, selected) {
   return options.map(([id, label]) => `<option value="${id}" ${String(selected) === String(id) ? 'selected' : ''}>${esc(label)}</option>`).join('');
@@ -139,7 +145,7 @@ function sectionHeading(id,data=state){
   return `<h3>${data.sectionIcons[id]?icon(name,11):''}${esc(sectionTitle(id,data))}</h3>`;
 }
 function profilesEditor() {
-  return `${state.profiles.map((profile,i)=>`<div class="entry profile-entry"><label class="field">Link type<select data-profile="${i}" data-key="platform">${selectOptions(platforms,profile.platform)}</select></label><label class="field">Display label<input data-profile="${i}" data-key="label" value="${esc(profile.label)}" placeholder="e.g. @johndoe"></label><label class="field">URL or email<input data-profile="${i}" data-key="url" value="${esc(profile.url)}" placeholder="https://instagram.com/johndoe"></label><label class="visibility"><input type="checkbox" data-profile="${i}" data-key="showIcon" ${profile.showIcon?'checked':''}> Show icon</label><details class="entry-options" ${profile.iconUrl||profile.platform==='custom'?'open':''}><summary>Custom icon <span class="optional-label">(optional)</span></summary><label class="field">Icon image URL<input type="url" data-profile="${i}" data-key="iconUrl" value="${esc(profile.iconUrl)}" placeholder="https://example.com/icon.png"></label><p class="field-hint">Use a direct image URL. Leave blank to use the link type’s icon.</p></details><button class="text-button remove-entry" data-remove-profile="${i}">Remove link</button></div>`).join('')}<button class="button add-entry" id="add-profile">${icon('plus',16)} Add link</button>`;
+  return `${state.profiles.map((profile,i)=>`<div class="entry profile-entry"><div class="entry-heading"><strong>${esc(profile.label||'New link')}</strong>${entryMoveControls('profiles',i,state.profiles.length)}</div><label class="field">Link type<select data-profile="${i}" data-key="platform">${selectOptions(platforms,profile.platform)}</select></label><label class="field">Display label<input data-profile="${i}" data-key="label" value="${esc(profile.label)}" placeholder="e.g. @johndoe"></label><label class="field">URL or email<input data-profile="${i}" data-key="url" value="${esc(profile.url)}" placeholder="https://instagram.com/johndoe"></label><label class="visibility"><input type="checkbox" data-profile="${i}" data-key="showIcon" ${profile.showIcon?'checked':''}> Show icon</label><details class="entry-options" ${profile.iconUrl||profile.platform==='custom'?'open':''}><summary>Custom icon <span class="optional-label">(optional)</span></summary><label class="field">Icon image URL<input type="url" data-profile="${i}" data-key="iconUrl" value="${esc(profile.iconUrl)}" placeholder="https://example.com/icon.png"></label><p class="field-hint">Use a direct image URL. Leave blank to use the link type’s icon.</p></details><button class="text-button remove-entry" data-remove-profile="${i}">Remove link</button></div>`).join('')}<button class="button add-entry" id="add-profile">${icon('plus',16)} Add link</button>`;
 }
 function syncIconControls(){
   const flags=iconFlags(), all=flags.every(Boolean), any=flags.some(Boolean);
@@ -160,8 +166,31 @@ function bindIconControls(){
   document.querySelectorAll('[data-custom-section-icon]').forEach(input=>input.onchange=()=>updateSection(Number(input.dataset.customSectionIcon),section=>{section.showIcon=input.checked}));
   syncIconControls();
 }
+const dateDrafts=new Map();
+let externalResumeChangePending=false;
+function dateDraftKey(owner,index,sectionIndex,resumeId=library.activeId,data=state){
+  const section=owner==='custom'?data.customSections[sectionIndex]:null,entry=owner==='custom'?section?.entries[index]:data[owner]?.[index];
+  return `${resumeId}|${owner}|${section?.id||'core'}|${entry?.id||index}`;
+}
+function activeDateDrafts(){
+  const valid=new Set();
+  for(const owner of ['experience','education'])state[owner].forEach((entry,index)=>valid.add(dateDraftKey(owner,index)));
+  state.customSections.forEach((section,sectionIndex)=>section.entries.forEach((entry,index)=>valid.add(dateDraftKey('custom',index,sectionIndex))));
+  for(const key of dateDrafts.keys())if(key.startsWith(`${library.activeId}|`)&&!valid.has(key))dateDrafts.delete(key);
+  return [...dateDrafts.keys()].filter(key=>valid.has(key)).length;
+}
+function updateResumeSaveStatus(){
+  const status=document.querySelector('.save-state');if(!status)return;
+  const invalid=activeDateDrafts()>0;status.textContent='';
+  if(librarySaveError)status.textContent='Changes not saved. Download a file backup.';
+  else if(invalid)status.textContent=librarySaveScheduled?'Dates need attention. Other changes saving…':'Dates need attention. Other changes saved.';
+  else if(librarySaveScheduled)status.textContent='Saving…';
+  else if(externalResumeChangePending)status.textContent='Updated elsewhere. Finish editing to sync.';
+  else status.innerHTML=icon('check',14)+' All changes saved';
+  status.classList.toggle('save-error',librarySaveError||invalid);
+}
 function dateEditor(entry, owner, index, sectionIndex) {
-  const dates=normalizeEntryDates(entry);
+  const dates={...normalizeEntryDates(entry),...dateDrafts.get(dateDraftKey(owner,index,sectionIndex))?.entry};
   const suffix=`${owner}-${sectionIndex??'core'}-${index}`;
   const isYear=dates.datePrecision==='year';
   const start=isYear?dates.startDate.slice(0,4):dates.startDate;
@@ -174,17 +203,17 @@ function sectionHeadingEditor(id){
   return `<label class="field">Section heading<input data-builtin-title="${id}" value="${esc(state.sectionTitles[id])}" placeholder="${esc(defaultSectionTitles[id])}"></label><button class="text-button reset-heading" data-reset-heading="${id}">Reset heading</button>`;
 }
 function builtInContent(id) {
-  if (id === 'personal') return iconsToggle() + photoEditor() + ['name','role','email','phone','location','website'].map(k=>field(({name:'Full name',role:'Job title'})[k]||k[0].toUpperCase()+k.slice(1),k)).join('');
+  if (id === 'personal') return ['name','role','email','phone','location','website'].map(k=>field(({name:'Full name',role:'Job title'})[k]||k[0].toUpperCase()+k.slice(1),k)).join('')+`<details class="section-settings"><summary>Photo & display settings</summary>${photoEditor()}${iconsToggle()}${globalIconsControl()}</details>`;
   if (id === 'links') return profilesEditor();
   if (id === 'skills') return formatControls(state.skillFormat, state.skillBullet, key=>`data-skill-setting="${key}"`, [['tags','Tags'],['bullets','Point form'],['inline','Inline text'],...ratingStyles.filter(([key])=>key!=='text')]) + field('Skills (separate with commas or new lines)', 'skills', true) + skillRatingEditor();
   if (id !== 'experience' && id !== 'education') return field('A short introduction', id, true);
-  return state[id].map((entry,i)=>`<div class="entry"><div class="entry-heading"><strong>${esc(entry.title || (id==='education'?'New education':'New experience'))}</strong><button class="text-button remove-entry" data-remove="${id}" data-index="${i}">Remove</button></div>${['title','company'].map(key=>`<label class="field">${({title:id==='education'?'Degree or qualification':'Job title',company:id==='education'?'School or university':'Company'})[key]}<input data-entry="${id}" data-index="${i}" data-key="${key}" value="${esc(entry[key])}" placeholder="${key==='title'?(id==='education'?'e.g. BSc, Computer Science':'e.g. Product Designer'):(id==='education'?'e.g. University of California':'e.g. Notion')}"></label>`).join('')}${dateEditor(entry,id,i)}<label class="field">${id==='education'?'Additional details (optional)':'Achievements'}<textarea data-default-bullets="${id==='experience'}" data-list-indent="${listIndent(entry.detailIndent)}" data-entry="${id}" data-index="${i}" data-key="detail" rows="4" placeholder="${id==='education'?'Honors, relevant coursework, or other highlights':'Describe what you did and the impact of your work'}">${esc(entry.detail)}</textarea></label></div>`).join('')+`<button class="button add-entry" data-add="${id}">${icon('plus',16)} Add ${id==='education'?'education':'experience'}</button>`;
+  return state[id].map((entry,i)=>`<div class="entry"><div class="entry-heading"><strong>${esc(entry.title || (id==='education'?'New education':'New experience'))}</strong>${entryMoveControls(id,i,state[id].length)}<button class="text-button remove-entry" data-remove="${id}" data-index="${i}">Remove</button></div>${['title','company'].map(key=>`<label class="field">${({title:id==='education'?'Degree or qualification':'Job title',company:id==='education'?'School or university':'Company'})[key]}<input data-entry="${id}" data-index="${i}" data-key="${key}" value="${esc(entry[key])}" placeholder="${key==='title'?(id==='education'?'e.g. BSc, Computer Science':'e.g. Product Designer'):(id==='education'?'e.g. University of California':'e.g. Notion')}"></label>`).join('')}${dateEditor(entry,id,i)}<label class="field">${id==='education'?'Additional details (optional)':'Achievements'}<textarea data-default-bullets="${id==='experience'}" data-format-mode="${esc(entry.detailFormat||'legacy')}" data-list-indent="${listIndent(entry.detailIndent)}" data-entry="${id}" data-index="${i}" data-key="detail" rows="4" placeholder="${id==='education'?'Honors, relevant coursework, or other highlights':'Describe what you did and the impact of your work'}">${esc(entry.detail)}</textarea></label><details class="entry-options"><summary>Entry layout</summary>${entryTextOptions(entry,id,i)}</details></div>`).join('')+`<button class="button add-entry" data-add="${id}">${icon('plus',16)} Add ${id==='education'?'education':'experience'}</button>`;
 }
 function sectionEntryField(definition, entry, sectionIndex, index) {
   const [key,label,placeholder='',kind='text']=definition;
   if(key==='date') return dateEditor(entry,'custom',index,sectionIndex);
   const attrs=`data-custom-entry="${sectionIndex}" data-index="${index}" data-key="${key}"`;
-  return `<label class="field">${esc(label)}${kind==='textarea'?`<textarea data-default-bullets="${state.customSections[sectionIndex]?.format==='bullets'&&state.customSections[sectionIndex]?.type!=='languages'}" data-list-indent="${listIndent(entry.detailIndent)}" rows="3" ${attrs} placeholder="${esc(placeholder)}">${esc(entry[key])}</textarea>`:kind==='select'?`<select ${attrs}>${selectOptions(proficiencyOptions,entry[key])}</select>`:`<input type="${kind}" ${attrs} value="${esc(entry[key])}" placeholder="${esc(placeholder)}">`}</label>`;
+  return `<label class="field">${esc(label)}${kind==='textarea'?`<textarea data-default-bullets="${state.customSections[sectionIndex]?.format==='bullets'&&state.customSections[sectionIndex]?.type!=='languages'}" data-format-mode="${esc(entry.detailFormat||'legacy')}" data-bullet-style="${esc(state.customSections[sectionIndex]?.bullet||'disc')}" data-list-indent="${listIndent(entry.detailIndent)}" rows="3" ${attrs} placeholder="${esc(placeholder)}">${esc(entry[key])}</textarea>`:kind==='select'?`<select ${attrs}>${selectOptions(proficiencyOptions,entry[key])}</select>`:`<input type="${kind}" ${attrs} value="${esc(entry[key])}" placeholder="${esc(placeholder)}">`}</label>`;
 }
 function ratingControls(steps,showLabel,attribute) {
   return `<label class="field">Number of markers<select ${attribute('steps')}>${selectOptions([[5,'5'],[6,'6'],[10,'10']],ratingSteps(steps))}</select></label><label class="visibility"><input type="checkbox" ${attribute('label')} ${showLabel!==false?'checked':''}> Show level label</label>`;
@@ -205,23 +234,24 @@ function languageRating(entry,section) {
 }
 function customSectionEditor(section,index) {
   const definition=sectionTypes[section.type]||sectionTypes.custom;
-  const optionalKeys=definition.optional.map(([key])=>key);
-  // Keep information entered with the older, generic forms accessible after migration.
-  const fieldKeys=[...definition.fields,...definition.optional].map(([key])=>key);
+  const optionalKeys=definition.optional.map(([key])=>key),fieldKeys=[...definition.fields,...definition.optional].map(([key])=>key);
   const legacyFields=[['company','Previous subtitle',''],['date','Previous dates',''],['url','Previous link','','url']].filter(([key])=>!fieldKeys.includes(key)&&section.entries.some(entry=>entry[key]));
   const optional=[...definition.optional,...legacyFields];
-  return `<section class="content-section"><button class="accordion ${expanded===section.id?'open':''}" data-expand="${section.id}" aria-expanded="${expanded===section.id}"><span>${icon('grid',17)}<span data-section-heading="${index}">${esc(section.title)}</span></span>${icon('chevron',15)}</button>${expanded===section.id?`<div class="accordion-body"><label class="visibility"><input type="checkbox" data-section="${index}" data-section-key="visible" ${section.visible?'checked':''}> Show on resume</label><label class="visibility section-icon-toggle"><input type="checkbox" data-custom-section-icon="${index}" ${section.showIcon?'checked':''}> Show icons in this section</label><p class="field-hint">${esc(definition.hint)}</p><details class="section-settings"><summary>Section heading${definition.listFormatting!==false?' & formatting':''}</summary><label class="field">Section heading<input data-section="${index}" data-section-key="title" value="${esc(section.title)}"></label>${definition.listFormatting!==false?formatControls(section.format,section.bullet,key=>`data-section="${index}" data-section-key="${key}"`):''}</details>${section.type==='languages'?languageStyleEditor(section,index):''}${section.entries.map((entry,i)=>`<div class="entry custom-entry"><div class="entry-heading"><strong data-custom-heading="${index}-${i}">${esc(entry.title||`New ${definition.item}`)}</strong><button class="text-button remove-entry" data-remove-custom="${index}" data-index="${i}" aria-label="Remove ${esc(entry.title||definition.item)}">Remove</button></div>${definition.fields.map(field=>sectionEntryField(field,entry,index,i)).join('')}${optional.length?`<details class="entry-options" ${[...optionalKeys,...legacyFields.map(([key])=>key)].some(key=>entry[key])?'open':''}><summary>${section.type==='languages'?'Add notes':'More details & links'} <span class="optional-label">(optional)</span></summary>${optional.map(field=>sectionEntryField(field,entry,index,i)).join('')}</details>`:''}</div>`).join('')}<button class="button add-entry" data-add-custom="${index}">${icon('plus',16)} Add ${esc(definition.item)}</button><div class="section-actions"><button class="text-button" data-go-setting="reorder">Reorder in Layout</button><button class="text-button remove-entry" data-delete-section="${index}">Remove section</button></div></div>`:''}</section>`;
+  const formatting=section.type==='languages'?languageStyleEditor(section,index):`<label class="field">List bullet style<select data-section="${index}" data-section-key="bullet">${selectOptions(bulletStyles,section.bullet)}</select></label>`;
+  return `<section class="content-section"><button class="accordion ${expanded===section.id?'open':''}" data-expand="${section.id}" aria-expanded="${expanded===section.id}"><span>${icon('grid',17)}<span data-section-heading="${index}">${esc(section.title)}</span></span>${icon('chevron',15)}</button>${expanded===section.id?`<div class="accordion-body"><p class="field-hint">${esc(definition.hint)}</p>${section.entries.map((entry,i)=>`<div class="entry custom-entry"><div class="entry-heading"><strong data-custom-heading="${index}-${i}">${esc(entry.title||`New ${definition.item}`)}</strong>${entryMoveControls('custom',i,section.entries.length,{sectionIndex:index})}<button class="text-button remove-entry" data-remove-custom="${index}" data-index="${i}" aria-label="Remove ${esc(entry.title||definition.item)}">Remove</button></div>${definition.fields.map(field=>sectionEntryField(field,entry,index,i)).join('')}${optional.length?`<details class="entry-options" ${[...optionalKeys,...legacyFields.map(([key])=>key)].some(key=>entry[key])?'open':''}><summary>${section.type==='languages'?'Add notes':'More details & links'} <span class="optional-label">(optional)</span></summary>${optional.map(field=>sectionEntryField(field,entry,index,i)).join('')}</details>`:''}${section.type!=='languages'?`<details class="entry-options"><summary>Entry layout</summary>${entryTextOptions(entry,'custom',i,index)}</details>`:''}</div>`).join('')}<button class="button add-entry" data-add-custom="${index}">${icon('plus',16)} Add ${esc(definition.item)}</button><details class="section-settings"><summary>Section settings</summary><label class="field">Section heading<input data-section="${index}" data-section-key="title" value="${esc(section.title)}"></label><label class="visibility"><input type="checkbox" data-section="${index}" data-section-key="visible" ${section.visible?'checked':''}> Show on resume</label><label class="visibility"><input type="checkbox" data-custom-section-icon="${index}" ${section.showIcon?'checked':''}> Show icons in this section</label>${formatting}${sectionPageBreakControl(section.id,state)}</details><div class="section-actions"><button class="text-button" data-go-setting="reorder">Reorder in Layout</button><button class="text-button remove-entry" data-delete-section="${index}">Remove section</button></div></div>`:''}</section>`;
 }
 function builtinContentSection(id,label) {
   const title=label||(id==='links'&&sectionTitle(id)===defaultSectionTitles[id]?'Links & social':sectionTitle(id));
-  return `<section class="content-section"><button class="accordion ${expanded===id?'open':''}" data-expand="${id}" aria-expanded="${expanded===id}"><span>${icon(id==='personal'?'file':'grid',17)} <span data-built-in-label="${id}">${esc(title)}</span></span>${icon('chevron',15)}</button>${expanded===id?`<div class="accordion-body">${id!=='personal'?`<label class="visibility"><input type="checkbox" data-visible="${id}" ${state.visible[id]?'checked':''}> Show on resume</label>${iconsToggle(id)}${sectionHeadingEditor(id)}`:''}${builtInContent(id)}</div>`:''}</section>`;
+  const settings=id==='personal'?'':`<details class="section-settings"><summary>Section settings</summary>${sectionHeadingEditor(id)}<label class="visibility"><input type="checkbox" data-visible="${id}" ${state.visible[id]?'checked':''}> Show on resume</label>${iconsToggle(id)}${sectionPageBreakControl(id,state)}</details>`;
+  return `<section class="content-section"><button class="accordion ${expanded===id?'open':''}" data-expand="${id}" aria-expanded="${expanded===id}"><span>${icon(id==='personal'?'file':'grid',17)} <span data-built-in-label="${id}">${esc(title)}</span></span>${icon('chevron',15)}</button>${expanded===id?`<div class="accordion-body">${builtInContent(id)}${settings}</div>`:''}</section>`;
 }
 function contentPanel() {
-  return `<div class="content-sections">${globalIconsControl()}${builtinContentSection('personal','Personal details')}${orderedSections(state).map(section=>section.builtin?builtinContentSection(section.id):customSectionEditor(state.customSections[section.index],section.index)).join('')}<div class="add-section-panel"><label class="field">Add a section<select id="new-section-type">${Object.entries(sectionTypes).map(([type,definition])=>`<option value="${type}">${definition.title}</option>`).join('')}</select></label><p class="field-hint" id="section-type-help">${sectionTypes.projects.hint}</p><button class="button add-entry" id="add-section">${icon('plus',16)} Add section</button></div><button class="button import-button" id="import">${icon('file',16)} Open a saved resume</button></div>`;
+  return `<div class="content-sections"><button class="button import-linkedin-button" type="button" data-open-linkedin>${icon('linkedin',16)} Import from LinkedIn</button>${builtinContentSection('personal','Personal details')}${orderedSections(state).map(section=>section.builtin?builtinContentSection(section.id):customSectionEditor(state.customSections[section.index],section.index)).join('')}<div class="add-section-panel"><label class="field">Add a section<select id="new-section-type">${Object.entries(sectionTypes).map(([type,definition])=>`<option value="${type}">${definition.title}</option>`).join('')}</select></label><p class="field-hint" id="section-type-help">${sectionTypes.projects.hint}</p><button class="button add-entry" id="add-section">${icon('plus',16)} Add section</button></div><button class="button import-button" id="import">${icon('file',16)} Open a saved resume</button></div>`;
 }
 function arrangeResumeMarkup(html,data=state) {
   const holder=document.createElement('div');holder.innerHTML=html;
   const sections=holder.querySelector('.resume-sections');if(!sections)return html;
+  for(const section of sections.children){const space=data.sectionSpacingOverrides?.[section.dataset.sectionId];if(typeof space==='number'&&Number.isFinite(space))section.style.setProperty('--section-space-before',`${space}px`)}
   const positions=new Map(data.sectionOrder.map((id,index)=>[id,index]));
   [...sections.children].sort((a,b)=>(positions.get(a.dataset.sectionId)??999)-(positions.get(b.dataset.sectionId)??999)).forEach(section=>sections.append(section));
   return holder.innerHTML;
@@ -250,7 +280,7 @@ function bindReorder() {
   bindSmoothReorder();
 }
 function resumeStyle(settings=state) {
-  return `--paper-width:${settings.paper==='A4'?595:612}px;--resume-color:${settings.color};--resume-font:'${settings.font}';--resume-size:${settings.size}px;--resume-margin:${settings.margin}px;--resume-spacing:${settings.spacing};--zoom:${zoom/100};width:${settings.paper==='A4'?595:612}px;min-height:${settings.paper==='A4'?842:792}px`;
+  return `--paper-width:${settings.paper==='A4'?595:612}px;--resume-color:${settings.color};--resume-font:'${settings.font}';--resume-size:${settings.size}px;--resume-margin:${settings.margin}px;--resume-spacing:${settings.spacing};${editorLayoutStyle(settings)}--zoom:${zoom/100};width:${settings.paper==='A4'?595:612}px;min-height:${settings.paper==='A4'?842:792}px`;
 }
 function resumeHeader(templateId=state.template,data=state) {
   return `<div class="resume-header"><h1>${esc(data.name)}</h1><h2>${esc(data.role)}</h2><div class="contact">${[['email','mail'],['phone','phone'],['location','location'],['website','globe']].filter(([key])=>data[key].trim()).map(([key,name])=>{
@@ -260,8 +290,8 @@ function resumeHeader(templateId=state.template,data=state) {
   }).join('')}</div>${data.showPhoto&&(data.photo||templates.find(([id])=>id===templateId)?.[3]==='Photo')?`<div class="resume-photo">${data.photo?photoImage(data.photo,data.photoSettings):photoImage(`${appBasePath}sample-portrait.png`,defaultPhotoSettings,'Sample portrait')}</div>`:''}</div>`;
 }
 function fittedExample(id,keep=keepCurrentStyle) {
-  const style={...Object.fromEntries(['font','size','margin','spacing','columns','color','paper'].map(key=>[key,state[key]])),...templateStyleSettings(id,state,keep),template:id};
-  const key=`example-fit:${id}:${JSON.stringify(style)}`;
+  const style={...Object.fromEntries(['font','size','margin','spacing','columns','color','paper','layoutSettings','sectionSpacingOverrides'].map(key=>[key,state[key]])),...templateStyleSettings(id,state,keep),template:id};
+  const key=`example-fit:${id}:${JSON.stringify(style)}:${galleryFontState(style.font)}`;
   if(exampleFitCache.has(key))return exampleFitCache.get(key);
   if(!careerExampleCache.has(id))careerExampleCache.set(id,templateExamplePack(id,exampleResume)||{variants:exampleVariants,extraPoints:exampleExtraPoints});
   const {variants,extraPoints}=careerExampleCache.get(id);
@@ -271,11 +301,11 @@ function fittedExample(id,keep=keepCurrentStyle) {
   function withPoints(count){const next=structuredClone(base);for(let index=0;index<count;index++){const job=next.experience[index%next.experience.length];job.detail+='\n'+extraPoints[index]}return next}
   low=0;high=extraPoints.length;let points=0;
   while(low<=high){const middle=Math.floor((low+high)/2);if(snapshotOfResume(withPoints(middle)).pages===1){points=middle;low=middle+1}else high=middle-1}
-  const result=withPoints(points);exampleFitCache.set(key,result);return result;
+  const result=normalizeResume(withPoints(points),initial);exampleFitCache.set(key,result);return result;
 }
 function templateThumbnail(id,gallery=false) {
   const mode=gallery?templatePreviewMode:'example';
-  const key=`template:${id}:${mode}:${keepCurrentStyle}:${documentRevision}:${library.activeId}:${state.paper}`;
+  const key=`template:${id}:${mode}:${keepCurrentStyle}:${documentRevision}:${library.activeId}:${state.paper}:${galleryFontState(({...state,...templateStyleSettings(id,state,keepCurrentStyle)}).font)}`;
   if(!snapshotCache.has(key)){
     const data=mode==='example'?fittedExample(id):{...state,...templateStyleSettings(id,state,keepCurrentStyle),template:id};
     snapshotCache.set(key,snapshotOfResume(data));
@@ -286,10 +316,18 @@ function freshResumeData(){return {...structuredClone(fittedExample(state.templa
 function previewContentControl(){
   return `<div class="gallery-preview-control"><span>Preview content</span><div class="segmented" role="group" aria-label="Template preview content"><button data-template-preview="example" class="${templatePreviewMode==='example'?'selected':''}" aria-pressed="${templatePreviewMode==='example'}">Example resume</button><button data-template-preview="mine" class="${templatePreviewMode==='mine'?'selected':''}" aria-pressed="${templatePreviewMode==='mine'}">Your information</button></div><label class="import-example-content"><input type="checkbox" id="import-template-content" ${importExampleContent?'checked':''}> Import this example’s content</label><small class="import-content-hint">Replaces this resume’s information when you apply. You can undo it.</small></div>`;
 }
-function templateCard(template, gallery=false) {
+function templateCard(template, gallery=false, deferred=false) {
   const [id,name,description,category]=template;
   const selected=(gallery?pendingTemplate:state.template)===id;
-  return `<button class="template-card ${selected?'active':''}" ${gallery?'data-gallery-template':'data-template'}="${id}" aria-pressed="${selected}" aria-label="${esc(name)}: ${esc(description)}">${templateThumbnail(id,gallery)}<div class="template-info"><strong>${name}</strong>${selected?icon('check',17):''}<small>${description}</small><span class="template-category">${category}</span></div></button>`;
+  const preview=deferred?lazyTemplatePreview(id):templateThumbnail(id,gallery);
+  return `<button class="template-card ${selected?'active':''}" ${gallery?'data-gallery-template':'data-template'}="${id}" aria-pressed="${selected}" aria-label="${esc(name)}: ${esc(description)}">${preview}<div class="template-info"><strong>${name}</strong><span class="template-selected-check" aria-hidden="true">${icon('check',17)}</span><small>${description}</small><span class="template-category">${category}</span></div></button>`;
+}
+function lazyTemplatePreview(id,inspection=false){return cachedGalleryPreview(id,inspection)||`<div class="template-snapshot snapshot-placeholder" data-lazy-template="${esc(id)}" ${inspection?'data-inspection="true"':''} aria-hidden="true"><span>Preview loading…</span></div>`}
+function currentTemplateCard(){
+  const [id,name,description,category]=templates.find(([key])=>key===state.template);
+  const key=`current-template:${library.activeId}:${documentRevision}:${state.paper}:${galleryFontState(state.font)}`;
+  if(!snapshotCache.has(key))snapshotCache.set(key,snapshotOfResume(state));
+  return `<button class="current-template" id="template-select"><div class="current-template-preview">${snapshotCache.get(key).html}</div><span><strong>${esc(name)}</strong><small>${esc(description)}</small><span class="template-tag">${esc(category)}</span></span>${icon('chevron',16)}</button>`;
 }
 function keepStyleControl() {
   return `<label class="keep-style"><input type="checkbox" data-keep-style ${keepCurrentStyle?'checked':''}><span>Keep my current style settings<small>Fonts, size, color, margins, spacing & columns</small></span></label>`;
@@ -301,23 +339,72 @@ function applyTemplate(id,includeContent=false) {
   const patch=includeContent?{...structuredClone(fittedExample(id)),title:state.title}:{template:id,...templateStyleSettings(id,state,keepCurrentStyle)};change(patch);render();
 }
 function galleryDialog() {
-  return `<dialog id="template-gallery" aria-labelledby="gallery-title"><div class="gallery-header"><div><h2 id="gallery-title">Find your next look.</h2></div><button class="icon-button" id="close-gallery" aria-label="Close template gallery">${icon('close',22)}</button></div><div class="gallery-controls"><label class="gallery-search">${icon('search',18)}<input id="template-search" type="search" placeholder="Search templates" aria-label="Search templates"></label><div class="gallery-filters" aria-label="Template categories">${templateCategories.map(category=>`<button data-template-category="${category}" aria-pressed="${category==='All'}">${category}</button>`).join('')}</div></div><div class="gallery-style-choice">${keepStyleControl()}<div class="gallery-preview-settings">${previewContentControl()}</div></div><p id="template-results" class="template-results" aria-live="polite"></p><div class="gallery-grid" id="gallery-grid"></div><div class="gallery-footer"><p id="gallery-selection"></p><div><button class="button subtle" id="cancel-gallery">Cancel</button><button class="button primary" id="apply-gallery">Use template</button></div></div></dialog>`;
+  return `<dialog id="template-gallery" aria-labelledby="gallery-title"><div class="gallery-header"><div><h2 id="gallery-title" tabindex="-1">Find your next look.</h2></div><button class="icon-button" id="close-gallery" aria-label="Close template gallery">${icon('close',22)}</button></div><div class="gallery-controls"><label class="gallery-search">${icon('search',18)}<input id="template-search" type="search" placeholder="Search templates or jobs" aria-label="Search templates"></label><button class="button subtle gallery-shuffle" id="random-resume">${icon('dice',16)} Random resume</button><div class="gallery-filters" aria-label="Template categories">${templateCategories.map(category=>`<button data-template-category="${category}" aria-pressed="${category==='All'}">${category}</button>`).join('')}</div></div><details class="gallery-options"><summary>Preview & style options <span id="gallery-options-status"></span></summary><div class="gallery-style-choice">${keepStyleControl()}<div class="gallery-preview-settings">${previewContentControl()}</div></div></details><p id="template-results" class="template-results" aria-live="polite"></p><div class="gallery-workspace"><div class="gallery-grid" id="gallery-grid"></div><aside class="gallery-inspector" aria-label="Selected template preview"><div class="gallery-inspector-heading"><button class="text-button inspection-back" id="gallery-back-to-templates">${icon('chevron',14)} Templates</button><h3 id="gallery-inspector-title"></h3></div><div class="gallery-inspection-scroll"><div id="gallery-inspector-preview"></div></div></aside></div><div class="gallery-footer"><p id="gallery-selection"></p><div><button class="button subtle" id="cancel-gallery">Cancel</button><button class="button primary" id="apply-gallery">Use layout</button></div></div></dialog>`;
 }
-function updateGallery() {
-  const scrollTop=document.getElementById('gallery-grid').scrollTop;
+const galleryFontReadiness=new Map();
+const galleryFontPhases=new Map();
+function galleryFontState(font){if(!galleryFontPhases.has(font))galleryFontPhases.set(font,[400,700].map(weight=>document.fonts.check(`${weight} 12px "${font}"`)?1:0).join(''));return galleryFontPhases.get(font)}
+function invalidateFontMeasurements(font){
+  galleryFontPhases.delete(font);
+  for(const key of exampleFitCache.keys())if(key.includes(`"font":${JSON.stringify(font)}`))exampleFitCache.delete(key);
+  for(const [key,value] of snapshotCache)if(value?.font===font||value?.html?.includes(`--resume-font: '${font}'`)||value?.html?.includes(`--resume-font:'${font}'`))snapshotCache.delete(key);
+}
+function prepareGalleryPreview(id){
+  const font=({...state,...templateStyleSettings(id,state,keepCurrentStyle)}).font;
+  if(!galleryFontReadiness.has(font)){
+    const status={ready:false,loaded:false,fallbackUsed:false,promise:null};galleryFontReadiness.set(font,status);
+    const loading=Promise.all([400,700].map(weight=>document.fonts.load(`${weight} 12px "${font}"`).catch(()=>[]))).then(()=>{galleryFontPhases.delete(font);status.loaded=galleryFontState(font)==='11'});
+    status.promise=Promise.race([loading,new Promise(resolve=>setTimeout(resolve,600))]).then(()=>{if(!status.loaded)invalidateFontMeasurements(font);status.ready=true;status.fallbackUsed=!status.loaded});
+  }
+  return galleryFontReadiness.get(font).promise;
+}
+function galleryRenderKey(id){return `gallery-render:${id}:${templatePreviewMode}:${keepCurrentStyle}:${documentRevision}:${library.activeId}:${state.paper}:${galleryFontState(({...state,...templateStyleSettings(id,state,keepCurrentStyle)}).font)}`}
+function cachedGalleryPreview(id,inspection=false){
+  const value=snapshotCache.get(galleryRenderKey(id));
+  return value?(inspection?value.inspectionHtml:value.html):'';
+}
+function renderGalleryPreview(id,inspection=false){
+  const key=galleryRenderKey(id);
+  if(!snapshotCache.has(key)){
+    const data=templatePreviewMode==='example'?fittedExample(id):{...state,...templateStyleSettings(id,state,keepCurrentStyle),template:id};
+    const source=document.createElement('div');
+    const pages=paginateResume({root:source,html:arrangeResumeMarkup(buildResumeMarkup(data),data),pageStyle:resumeStyle(data),template:id,columns:data.columns,paper:data.paper,margin:data.margin,sectionColumns:data.sectionColumns,pageBreakBefore:data.pageBreakBefore});
+    const sheets=[...source.querySelectorAll('.resume-page')].map(page=>`<div class="template-snapshot" data-snapshot-pages="${pages}" data-paper-width="${data.paper==='A4'?595:612}" style="aspect-ratio:${data.paper==='A4'?'595 / 842':'612 / 792'}" aria-hidden="true" inert>${page.outerHTML}</div>`);
+    snapshotCache.set(key,{html:sheets[0],inspectionHtml:sheets.join(''),pages,font:data.font});
+  }
+  return cachedGalleryPreview(id,inspection);
+}
+const galleryPreviews=createGalleryPreviewQueue({prepare:prepareGalleryPreview,render:renderGalleryPreview,cached:cachedGalleryPreview,onReady:observeSnapshots});
+function updateGallery(selectionOnly=false) {
+  const dialog=document.getElementById('template-gallery'),grid=document.getElementById('gallery-grid');
+  if(!dialog||!grid)return;
+  const scrollTop=grid.scrollTop;
   const matches=filterTemplates(galleryQuery,galleryCategory);
-  document.getElementById('gallery-grid').innerHTML=matches.length?matches.map(template=>templateCard(template,true)).join(''):'<div class="gallery-empty"><h3>No templates found</h3><p>Try another name or choose a different category.</p><button class="button subtle" id="clear-template-filters">Clear filters</button></div>';
-  document.getElementById('gallery-grid').scrollTop=scrollTop;observeSnapshots();
+  if(!selectionOnly){
+    grid.innerHTML=matches.length?matches.map(template=>templateCard(template,true,true)).join(''):'<div class="gallery-empty"><h3>No templates found</h3><p>Try another job, template name, or category.</p><button class="button subtle" id="clear-template-filters">Clear filters</button></div>';
+    grid.scrollTop=scrollTop;
+  }
+  grid.querySelectorAll('[data-gallery-template]').forEach(card=>{const selected=card.dataset.galleryTemplate===pendingTemplate;card.classList.toggle('active',selected);card.setAttribute('aria-pressed',selected)});
   document.getElementById('template-results').textContent=`${matches.length} of ${templates.length} templates`;
+  const selected=templates.find(([id])=>id===pendingTemplate);
   const selectedStyle={...state,...templateStyleSettings(pendingTemplate,state,keepCurrentStyle)};
-  document.getElementById('gallery-selection').innerHTML=`<strong>${templates.find(([id])=>id===pendingTemplate)[1]}</strong><span>${esc(selectedStyle.font)}, ${selectedStyle.size} pt, ${selectedStyle.margin} pt margins, ${selectedStyle.spacing} line spacing, ${selectedStyle.columns===1?'one column':'two columns'}.</span>`;
-  document.getElementById('apply-gallery').textContent=importExampleContent?'Use template & example':`Use ${templates.find(([id])=>id===pendingTemplate)[1]}`;
+  document.getElementById('gallery-selection').innerHTML=`<strong>${esc(selected[1])}</strong><span>${esc(selectedStyle.font)}, ${selectedStyle.size} pt, ${selectedStyle.columns===1?'one column':'two columns'}.</span>`;
+  const inspectionHeading=document.getElementById('gallery-inspector-title');inspectionHeading.textContent=selected[1];inspectionHeading.tabIndex=-1;
+  document.getElementById('gallery-inspector-preview').innerHTML=lazyTemplatePreview(pendingTemplate,true);
+  document.getElementById('gallery-options-status').textContent=importExampleContent?'Imports sample content':keepCurrentStyle?'Keeps your styling':'';
+  document.getElementById('apply-gallery').textContent=importExampleContent?'Use layout & sample':'Use layout';
   document.querySelectorAll('[data-template-category]').forEach(button=>button.setAttribute('aria-pressed',button.dataset.templateCategory===galleryCategory));
+  document.getElementById('random-resume').disabled=!matches.length;
+  observeSnapshots();
+  if(dialog.open)galleryPreviews.mount(dialog,grid,document.querySelector('.gallery-inspector'));
 }
 function openGallery() {
-  pendingTemplate=state.template;galleryQuery='';galleryCategory='All';importExampleContent=false;document.getElementById('import-template-content').checked=false;
-  document.getElementById('template-search').value='';updateGallery();
-  document.getElementById('template-gallery').showModal();document.getElementById('template-search').focus();scheduleTourPosition();
+  pendingTemplate=state.template;galleryQuery='';galleryCategory='All';importExampleContent=false;
+  const dialog=document.getElementById('template-gallery');
+  document.getElementById('import-template-content').checked=false;document.getElementById('template-search').value='';
+  dialog.classList.remove('show-template-inspection');
+  dialog.showModal();updateGallery();
+  if(isCompactInterface())document.getElementById('gallery-title').focus({preventScroll:true});else document.getElementById('template-search').focus();scheduleTourPosition();
 }
 const snapshotObserver=new ResizeObserver(entries=>{
   for(const entry of entries)entry.target.style.setProperty('--snapshot-scale',entry.contentRect.width/(Number(entry.target.dataset.paperWidth)||(state.paper==='A4'?595:612)));
@@ -327,6 +414,7 @@ function observeSnapshots() {
   document.querySelectorAll('.template-snapshot').forEach(snapshot=>snapshotObserver.observe(snapshot));
 }
 function bindGallery() {
+  galleryPreviews.cancel();
   observeSnapshots();
   document.querySelectorAll('[data-template-preview]').forEach(button=>button.onclick=()=>{templatePreviewMode=button.dataset.templatePreview;if(templatePreviewMode==='mine'){importExampleContent=false;document.getElementById('import-template-content').checked=false}document.querySelectorAll('[data-template-preview]').forEach(choice=>{choice.classList.toggle('selected',choice.dataset.templatePreview===templatePreviewMode);choice.setAttribute('aria-pressed',choice.dataset.templatePreview===templatePreviewMode)});updateGallery()});
   document.getElementById('import-template-content').onchange=event=>{importExampleContent=event.target.checked;if(importExampleContent){templatePreviewMode='example';document.querySelectorAll('[data-template-preview]').forEach(button=>{button.classList.toggle('selected',button.dataset.templatePreview==='example');button.setAttribute('aria-pressed',button.dataset.templatePreview==='example')})}updateGallery()};
@@ -344,15 +432,24 @@ function bindGallery() {
   document.getElementById('expand-gallery')?.addEventListener('click',openGallery);
   document.getElementById('close-gallery').onclick=()=>dialog.close();
   document.getElementById('cancel-gallery').onclick=()=>dialog.close();
-  dialog.addEventListener('close',()=>{if(tourStep===0)showTourStep(1);else scheduleTourPosition()});
+  dialog.addEventListener('close',()=>{galleryPreviews.cancel();if(tourStep===0)showTourStep(1);else scheduleTourPosition()});
   dialog.addEventListener('toggle',scheduleTourPosition);
-  document.getElementById('template-search').oninput=event=>{galleryQuery=event.target.value;updateGallery()};
-  document.querySelectorAll('[data-template-category]').forEach(button=>button.onclick=()=>{galleryCategory=button.dataset.templateCategory;updateGallery()});
+  const resetGalleryView=()=>{dialog.classList.remove('show-template-inspection');document.getElementById('gallery-grid').scrollTop=0;updateGallery()};
+  document.getElementById('template-search').oninput=event=>{galleryQuery=event.target.value;resetGalleryView()};
+  document.querySelectorAll('[data-template-category]').forEach(button=>button.onclick=()=>{galleryCategory=button.dataset.templateCategory;resetGalleryView()});
   document.getElementById('gallery-grid').onclick=event=>{
     const card=event.target.closest('[data-gallery-template]');
-    if(card){pendingTemplate=card.dataset.galleryTemplate;updateGallery();document.querySelector(`[data-gallery-template="${pendingTemplate}"]`)?.focus({preventScroll:true})}
-    if(event.target.closest('#clear-template-filters')){galleryQuery='';galleryCategory='All';document.getElementById('template-search').value='';updateGallery();document.getElementById('template-search').focus()}
+    if(card){pendingTemplate=card.dataset.galleryTemplate;if(isCompactInterface())dialog.classList.add('show-template-inspection');updateGallery(true);if(isCompactInterface())document.getElementById('gallery-inspector-title').focus({preventScroll:true});else card.focus({preventScroll:true})}
+    if(event.target.closest('#clear-template-filters')){galleryQuery='';galleryCategory='All';document.getElementById('template-search').value='';resetGalleryView();if(!isCompactInterface())document.getElementById('template-search').focus()}
   };
+  document.getElementById('random-resume').onclick=()=>{
+    const matches=filterTemplates(galleryQuery,galleryCategory);if(!matches.length)return;
+    const choices=matches.filter(([id])=>id!==pendingTemplate),pool=choices.length?choices:matches;
+    pendingTemplate=pool[Math.floor(Math.random()*pool.length)][0];
+    if(isCompactInterface())dialog.classList.add('show-template-inspection');
+    updateGallery(true);if(isCompactInterface())document.getElementById('gallery-inspector-title').focus({preventScroll:true});else document.querySelector(`[data-gallery-template="${pendingTemplate}"]`)?.scrollIntoView({block:'nearest'});toast('A new look to consider. Apply it when you’re ready.');
+  };
+  document.getElementById('gallery-back-to-templates').onclick=()=>{dialog.classList.remove('show-template-inspection');galleryPreviews.mount(dialog,document.getElementById('gallery-grid'),document.querySelector('.gallery-inspector'));const card=document.querySelector(`[data-gallery-template="${pendingTemplate}"]`);card?.scrollIntoView({block:'nearest'});card?.focus({preventScroll:true})};
   document.getElementById('apply-gallery').onclick=()=>{const id=pendingTemplate;dialog.close();applyTemplate(id,importExampleContent);document.querySelector(`[data-template="${id}"]`)?.focus({preventScroll:true});toast(`${templates.find(([key])=>key===id)[1]} applied.`)};
 }
 function linkedText(label,url,iconName,showIcon=true,enabled=state.sectionIcons.links,iconUrl='') {
@@ -372,10 +469,10 @@ function renderLinks(data=state) {
   return `<div class="social-links">${data.profiles.filter(profile=>profile.label.trim()||profile.url.trim()).map(profile=>linkedText(profile.label||profile.url,profile.platform==='mail'&&!/^[a-z]+:/i.test(profile.url)?`mailto:${profile.url}`:profile.url,profile.platform,profile.showIcon,true,profile.iconUrl)).join('')}</div>`;
 }
 function renderCustomSections(data=state) {
-  return data.customSections.filter(section=>section.visible).map(section=>`<section data-section-id="${esc(section.id)}" class="resume-section custom-section ${section.type==='languages'?'languages-section':''}"><h3>${section.showIcon?icon(({languages:'globe',projects:'grid',certifications:'badge',volunteering:'briefcase',publications:'file',awards:'badge'})[section.type]||'file',11):''}${esc(section.title)}</h3>${section.entries.map(entry=>`<div class="resume-entry ${section.type==='languages'?'language-entry':''}"><div class="entry-top"><h4>${esc(entry.title)}</h4>${section.type==='languages'?languageRating(entry,section):`<span>${esc(formatDateRange(entry,data))}</span>`}</div>${entry.company?`<div class="company">${esc(entry.company)}</div>`:''}${entry.authors?`<p class="entry-metadata">${esc(entry.authors)}</p>`:''}${entry.credentialId?`<p class="entry-metadata">Credential ID: ${esc(entry.credentialId)}</p>`:''}${entry.url?`<div class="project-link">${linkedText(entry.url,entry.url,'link',true,section.showIcon)}</div>`:''}<div class="entry-paragraphs formatted-copy" style="--text-list-indent:${listIndent(entry.detailIndent)}px">${formattedText(entry.detail,{bullets:section.format==='bullets'&&section.type!=='languages',bullet:section.bullet})}</div></div>`).join('')}</section>`).join('');
+  return data.customSections.filter(section=>section.visible).map(section=>`<section data-section-id="${esc(section.id)}" class="resume-section custom-section ${section.type==='languages'?'languages-section':''}"><h3>${section.showIcon?icon(({languages:'globe',projects:'grid',certifications:'badge',volunteering:'briefcase',publications:'file',awards:'badge'})[section.type]||'file',11):''}${esc(section.title)}</h3>${section.entries.map(entry=>`<div class="resume-entry ${section.type==='languages'?'language-entry':''}" data-keep-together="${entry.keepTogether!==false}"><div class="entry-top"><h4>${esc(entry.title)}</h4>${section.type==='languages'?languageRating(entry,section):`<span>${esc(formatDateRange(entry,data))}</span>`}</div>${entry.company?`<div class="company">${esc(entry.company)}</div>`:''}${entry.authors?`<p class="entry-metadata">${esc(entry.authors)}</p>`:''}${entry.credentialId?`<p class="entry-metadata">Credential ID: ${esc(entry.credentialId)}</p>`:''}${entry.url?`<div class="project-link">${linkedText(entry.url,entry.url,'link',true,section.showIcon)}</div>`:''}<div class="entry-paragraphs formatted-copy" style="--text-list-indent:${listIndent(entry.detailIndent)}px">${formattedText(entry.detail,{bullets:section.format==='bullets'&&section.type!=='languages',bullet:section.bullet,format:entry.detailFormat})}</div></div>`).join('')}</section>`).join('');
 }
 function buildResumeMarkup(data=state) {
-  return `${resumeHeader(data.template,data)}<div class="resume-sections">${data.visible.summary?`<section data-section-id="summary" class="resume-section summary">${sectionHeading('summary',data)}<div class="formatted-copy" style="--text-list-indent:${listIndent(data.summaryIndent)}px">${formattedText(data.summary)}</div></section>`:''}${['experience','education'].map(type=>data.visible[type]?`<section data-section-id="${type}" class="resume-section ${type}">${sectionHeading(type,data)}${data[type].map(e=>`<div class="resume-entry"><div class="entry-top"><h4>${esc(e.title)}</h4><span>${esc(formatDateRange(e,data))}</span></div><div class="company">${esc(e.company)}</div><div class="formatted-copy" style="--text-list-indent:${listIndent(e.detailIndent)}px">${formattedText(e.detail,{bullets:type==='experience'})}</div></div>`).join('')}</section>`:'').join('')}${data.visible.skills?`<section data-section-id="skills" class="resume-section skills">${sectionHeading('skills',data)}${renderSkills(data)}</section>`:''}${data.visible.links?`<section data-section-id="links" class="resume-section links">${sectionHeading('links',data)}${renderLinks(data)}</section>`:''}${renderCustomSections(data)}</div>`;
+  return `${resumeHeader(data.template,data)}<div class="resume-sections">${data.visible.summary?`<section data-section-id="summary" class="resume-section summary">${sectionHeading('summary',data)}<div class="formatted-copy" style="--text-list-indent:${listIndent(data.summaryIndent)}px">${formattedText(data.summary,{format:data.summaryFormat})}</div></section>`:''}${['experience','education'].map(type=>data.visible[type]?`<section data-section-id="${type}" class="resume-section ${type}">${sectionHeading(type,data)}${data[type].map(e=>`<div class="resume-entry" data-keep-together="${e.keepTogether!==false}"><div class="entry-top"><h4>${esc(e.title)}</h4><span>${esc(formatDateRange(e,data))}</span></div><div class="company">${esc(e.company)}</div><div class="formatted-copy" style="--text-list-indent:${listIndent(e.detailIndent)}px">${formattedText(e.detail,{bullets:type==='experience',format:e.detailFormat})}</div></div>`).join('')}</section>`:'').join('')}${data.visible.skills?`<section data-section-id="skills" class="resume-section skills">${sectionHeading('skills',data)}${renderSkills(data)}</section>`:''}${data.visible.links?`<section data-section-id="links" class="resume-section links">${sectionHeading('links',data)}${renderLinks(data)}</section>`:''}${renderCustomSections(data)}</div>`;
 }
 function renderPreview() {
   const root=document.querySelector('#resume');
@@ -383,7 +480,7 @@ function renderPreview() {
   root.className=`resume-document ${state.template} ${state.columns===2?'two-columns':''} ${state.showIcons?'with-icons':''}`;
   root.style.cssText=resumeStyle();
   const markup=buildResumeMarkup(state);
-  const pages=paginateResume({root,html:arrangeResumeMarkup(markup),sectionColumns:state.sectionColumns,pageStyle:resumeStyle(),template:state.template,columns:state.columns,paper:state.paper,margin:state.margin});
+  const pages=paginateResume({root,html:arrangeResumeMarkup(markup),sectionColumns:state.sectionColumns,pageBreakBefore:state.pageBreakBefore,pageStyle:resumeStyle(),template:state.template,columns:state.columns,paper:state.paper,margin:state.margin});
   document.querySelector('#preview-page-summary').textContent=`${pages} ${state.paper} page${pages===1?'':'s'}`;
   root.querySelectorAll('[data-icon-fallback]').forEach(image=>image.onerror=()=>{const holder=document.createElement('span');holder.innerHTML=icon(image.dataset.iconFallback,11);image.replaceWith(holder.firstChild)});
   bindPreviewSectionEditing(root);
@@ -423,7 +520,7 @@ function updatePrintStyle(){
   sheet.textContent=`@page {size:${state.paper==='A4'?'A4':'letter'};margin:${state.margin}pt}`;
 }
 function toast(message){const t=document.querySelector('#toast');t.textContent=message;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3500)}
-function bind(){bindTextFormatting(document,changeTextIndent);bindChickenInteractions();bindResumeTabs();bindNavigation();bindReorder();bindPreviewZoom();bindIconControls();document.querySelectorAll('[data-date-format]').forEach(select=>select.onchange=()=>{change('dateFormat',select.value);render()});bindExtendedControls();bindGallery();bindDateEditors();bindPhoto();bindSectionTitles();document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(['resumes','information'].includes(b.dataset.tab))saveCurrentView();tab=b.dataset.tab;mobilePreviewExpanded=false;if(!['resumes','information'].includes(tab)&&!library.openIds.includes(library.activeId)){library.openIds.push(library.activeId);persistLibraryStatus()}render()});document.querySelectorAll('[data-design]').forEach(b=>b.onclick=()=>{design=b.dataset.design;render()});document.querySelectorAll('[data-paper]').forEach(b=>b.onclick=()=>{change('paper',b.dataset.paper);render()});document.querySelectorAll('[data-columns]').forEach(b=>b.onclick=()=>{change('columns',+b.dataset.columns);render()});document.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{change('color',b.dataset.color);render()});document.querySelectorAll('[data-template]').forEach(b=>b.onclick=()=>applyTemplate(b.dataset.template));document.querySelectorAll('[data-range]').forEach(el=>el.oninput=()=>{change(el.dataset.range,+el.value);document.querySelector(`#${el.id}-value`).innerHTML=`${el.value} <span>${el.dataset.unit}</span>`;if(el.id==='size')document.querySelector('.font-sample').style.fontSize=`${Number(el.value)*2.8}px`});document.querySelectorAll('[data-field]').forEach(el=>el.oninput=()=>{change(el.dataset.field,el.value);if(el.dataset.field==='skills'&&isRatingStyle(state.skillFormat)){const holder=document.createElement('div');holder.innerHTML=skillRatingEditor();document.getElementById('skill-rating-fields').innerHTML=holder.querySelector('#skill-rating-fields').innerHTML;bindSkillRatingInputs()}});document.querySelectorAll('[data-expand]').forEach(b=>b.onclick=()=>toggleContentSection(b));document.querySelectorAll('[data-visible]').forEach(el=>el.onchange=()=>change('visible',{...state.visible,[el.dataset.visible]:el.checked}));document.querySelectorAll('[data-entry]').forEach(el=>el.oninput=()=>{const entries=structuredClone(state[el.dataset.entry]);entries[+el.dataset.index][el.dataset.key]=el.value;change(el.dataset.entry,entries)});document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{change(b.dataset.add,[...state[b.dataset.add],blankEntry()]);render()});document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{change(b.dataset.remove,state[b.dataset.remove].filter((_,i)=>i!==+b.dataset.index));render()});const on=(id,event,fn)=>{const el=document.getElementById(id);if(el)el[event]=fn};on('browse','onclick',openGallery);on('template-select','onclick',openGallery);on('reset-size','onclick',()=>{change('size',initial.size);render()});on('reset-spacing','onclick',()=>{change('margin',38);change('spacing',1.55);render()});on('font-select','onchange',e=>{change('font',e.target.value);render()});on('custom-color','oninput',e=>change('color',e.target.value));on('document-title','oninput',e=>change('title',e.target.value));on('zoom-in','onclick',()=>adjustResumeZoom(5));on('zoom-out','onclick',()=>adjustResumeZoom(-5));on('paper-toggle','onclick',()=>{change('paper',state.paper==='A4'?'Letter':'A4');render()});on('undo','onclick',()=>{if(history.length){future.push(JSON.stringify(state));state=JSON.parse(history.pop());save();render()}});on('redo','onclick',()=>{if(future.length){history.push(JSON.stringify(state));state=JSON.parse(future.pop());save();render()}});on('export','onclick',exportCurrentResume);on('save-file','onclick',()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=`${state.title||'resume'}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Resume saved. Open it here anytime to keep editing.')});on('import','onclick',()=>document.getElementById('import-input').click());on('import-input','onchange',async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(typeof data.name!=='string'||!Array.isArray(data.experience)||!Array.isArray(data.education))throw Error();createResumeTab(normalizeResume(data,initial));toast('Your resume opened in a new tab.')}catch{toast('Could not open this file. Choose a FowlCV JSON resume.')}});on('help','onclick',openHelp)}
+function bind(){bindLinkedInImport({onImport:createLinkedInResume});bindTextFormatting(document,changeTextIndent);bindEntryControls();bindEditorLayoutControls(document,state,next=>change('layoutSettings',next),render);bindChickenInteractions();bindResumeTabs();bindNavigation();bindReorder();bindPreviewZoom();bindIconControls();document.querySelectorAll('[data-date-format]').forEach(select=>select.onchange=()=>{change('dateFormat',select.value);render()});bindExtendedControls();bindGallery();bindDateEditors();bindPhoto();bindSectionTitles();document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(['resumes','information'].includes(b.dataset.tab))saveCurrentView();tab=b.dataset.tab;mobilePreviewExpanded=false;if(!['resumes','information'].includes(tab)&&!library.openIds.includes(library.activeId)){library.openIds.push(library.activeId);persistLibraryStatus()}render()});document.querySelectorAll('[data-design]').forEach(b=>b.onclick=()=>{design=b.dataset.design;render()});document.querySelectorAll('[data-paper]').forEach(b=>b.onclick=()=>{change('paper',b.dataset.paper);render()});document.querySelectorAll('[data-columns]').forEach(b=>b.onclick=()=>{change('columns',+b.dataset.columns);render()});document.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{change('color',b.dataset.color);render()});document.querySelectorAll('[data-template]').forEach(b=>b.onclick=()=>applyTemplate(b.dataset.template));document.querySelectorAll('[data-range]').forEach(el=>el.oninput=()=>{change(el.dataset.range,+el.value);document.querySelector(`#${el.id}-value`).innerHTML=`${el.value} <span>${el.dataset.unit}</span>`;if(el.id==='size')document.querySelector('.font-sample').style.fontSize=`${Number(el.value)*2.8}px`});document.querySelectorAll('[data-field]').forEach(el=>el.oninput=()=>{change({[el.dataset.field]:el.value,...(['summary','skills'].includes(el.dataset.field)?{[`${el.dataset.field}Format`]:el.dataset.formatMode||'legacy'}:{})});if(el.dataset.field==='skills'&&isRatingStyle(state.skillFormat)){const holder=document.createElement('div');holder.innerHTML=skillRatingEditor();document.getElementById('skill-rating-fields').innerHTML=holder.querySelector('#skill-rating-fields').innerHTML;bindSkillRatingInputs()}});document.querySelectorAll('[data-expand]').forEach(b=>b.onclick=()=>toggleContentSection(b));document.querySelectorAll('[data-visible]').forEach(el=>el.onchange=()=>change('visible',{...state.visible,[el.dataset.visible]:el.checked}));document.querySelectorAll('[data-entry]').forEach(el=>el.oninput=()=>{const entries=structuredClone(state[el.dataset.entry]);entries[+el.dataset.index][el.dataset.key]=el.value;if(el.dataset.key==='detail')entries[+el.dataset.index].detailFormat=el.dataset.formatMode||'legacy';change(el.dataset.entry,entries)});document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{change(b.dataset.add,[...state[b.dataset.add],blankEntry()]);render()});document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{change(b.dataset.remove,state[b.dataset.remove].filter((_,i)=>i!==+b.dataset.index));render()});const on=(id,event,fn)=>{const el=document.getElementById(id);if(el)el[event]=fn};on('browse','onclick',openGallery);on('template-select','onclick',openGallery);on('reset-size','onclick',()=>{change('size',initial.size);render()});on('reset-spacing','onclick',()=>{change('margin',38);change('spacing',1.55);render()});on('font-select','onchange',e=>{change('font',e.target.value);render()});on('custom-color','oninput',e=>change('color',e.target.value));on('document-title','oninput',e=>change('title',e.target.value));on('zoom-in','onclick',()=>adjustResumeZoom(5));on('zoom-out','onclick',()=>adjustResumeZoom(-5));on('paper-toggle','onclick',()=>{change('paper',state.paper==='A4'?'Letter':'A4');render()});on('undo','onclick',()=>{if(history.length){future.push(JSON.stringify(state));state=JSON.parse(history.pop());save();render()}});on('redo','onclick',()=>{if(future.length){history.push(JSON.stringify(state));state=JSON.parse(future.pop());save();render()}});on('export','onclick',exportCurrentResume);on('save-file','onclick',downloadEditableResume);on('import','onclick',()=>document.getElementById('import-input').click());on('import-input','onchange',event=>restoreResumeFile(event.target.files?.[0]));on('help','onclick',openHelp)}
 function toggleContentSection(button){
   const id=button.dataset.expand,top=button.getBoundingClientRect().top;
   expanded=expanded===id?'':id;
@@ -432,6 +529,21 @@ function toggleContentSection(button){
   const editor=replacement?.closest('.editor');
   if(editor)editor.scrollTop+=replacement.getBoundingClientRect().top-top;
   replacement?.focus({preventScroll:true});
+}
+function bindEntryControls(){
+  document.querySelectorAll('[data-move-entry]').forEach(button=>button.onclick=()=>{
+    const owner=button.dataset.moveEntry,index=Number(button.dataset.entryIndex),direction=Number(button.dataset.direction);
+    if(owner==='custom')updateSection(Number(button.dataset.entrySection),section=>{section.entries=moveEntry(section.entries,index,direction)});
+    else change(owner,moveEntry(state[owner],index,direction));
+    render();
+  });
+  document.querySelectorAll('[data-keep-entry]').forEach(input=>input.onchange=()=>{
+    const owner=input.dataset.keepEntry,index=Number(input.dataset.entryIndex);
+    if(owner==='custom')updateSection(Number(input.dataset.entrySection),section=>{section.entries[index].keepTogether=input.checked});
+    else{const entries=structuredClone(state[owner]);entries[index].keepTogether=input.checked;change(owner,entries)}
+  });
+  document.querySelectorAll('[data-section-spacing]').forEach(input=>input.onchange=()=>{const spaces={...state.sectionSpacingOverrides};if(input.value==='')delete spaces[input.dataset.sectionSpacing];else spaces[input.dataset.sectionSpacing]=Math.min(60,Math.max(0,Number(input.value)));change('sectionSpacingOverrides',spaces)});
+  document.querySelectorAll('[data-section-page-break]').forEach(input=>input.onchange=()=>{const breaks=new Set(state.pageBreakBefore||[]);if(input.checked)breaks.add(input.dataset.sectionPageBreak);else breaks.delete(input.dataset.sectionPageBreak);change('pageBreakBefore',[...breaks])});
 }
 function bindSectionTitles(){
   document.querySelectorAll('[data-builtin-title]').forEach(input=>input.oninput=()=>{
@@ -454,8 +566,19 @@ function bindChickenInteractions() {
     const wing=svg.querySelector('[data-chicken-wing]');
     wing?.animate([{transform:'rotate(0)'},{transform:'rotate(-7deg)'},{transform:'rotate(5deg)'},{transform:'rotate(0)'}],{duration:310,iterations:2,easing:'ease-in-out'});
   };
+  bindInformationCompanion();
   document.querySelectorAll('[data-chicken-button]').forEach(button=>button.onclick=()=>hop(button.querySelector('[data-chicken-icon]')));
   const brand=document.querySelector('.brand');if(brand)brand.onclick=event=>{if(event.target.closest('[data-chicken-icon]')||event.detail===0){event.preventDefault();hop(brand.querySelector('[data-chicken-icon]'))}};
+  document.querySelectorAll('#save-file,#export-library').forEach(button=>button.addEventListener('click',()=>{
+    const bird=document.querySelector('.brand [data-chicken-icon]');if(bird)hop(bird);
+  }));
+}
+let tourCelebrated=false;
+function celebrateTourCompletion(){
+  if(tourCelebrated)return;tourCelebrated=true;
+  const brand=document.querySelector('.brand');if(!brand)return;
+  const cap=document.createElement('span');cap.className='chicken-graduation-cap';cap.setAttribute('aria-hidden','true');cap.innerHTML=icon('education',21);brand.append(cap);
+  toast('Ready for your next chapter.');setTimeout(()=>cap.remove(),3000);
 }
 function changeTextIndent(input,value){
   if(input.dataset.field==='summary')change('summaryIndent',value);
@@ -499,7 +622,7 @@ function bindExtendedControls() {
   });
   document.querySelectorAll('[data-custom-entry]').forEach(el=>{
     const update=()=>{
-      updateSection(el.dataset.customEntry,section=>{section.entries[Number(el.dataset.index)][el.dataset.key]=el.value});
+      updateSection(el.dataset.customEntry,section=>{section.entries[Number(el.dataset.index)][el.dataset.key]=el.value;if(el.dataset.key==='detail')section.entries[Number(el.dataset.index)].detailFormat=el.dataset.formatMode||'legacy'});
       if(el.dataset.key==='title')document.querySelector(`[data-custom-heading="${el.dataset.customEntry}-${el.dataset.index}"]`).textContent=el.value||'New entry';
     };
     if(el.tagName==='SELECT')el.onchange=update;else el.oninput=update;
@@ -535,6 +658,7 @@ function focusCustomEntry(sectionIndex,index) {
 function bindDateEditors() {
   document.querySelectorAll('.date-editor').forEach(editor=>{
     const owner=editor.dataset.dateOwner, index=Number(editor.dataset.dateIndex), sectionIndex=Number(editor.dataset.dateSection);
+    const draftKey=dateDraftKey(owner,index,sectionIndex);
     const getEntry=()=>owner==='custom'?state.customSections[sectionIndex].entries[index]:state[owner][index];
     const commit=entry=>{
       if(owner==='custom')updateSection(sectionIndex,section=>{section.entries[index]=entry});
@@ -547,21 +671,23 @@ function bindDateEditors() {
     editor.querySelectorAll('[data-date-key]').forEach(input=>{
       const update=()=>{
         if(input.dataset.dateKey==='datePrecision'){
-          const next=convertDatePrecision(getEntry(),input.value), error=dateRangeError(next);
-          if(error){showError('These dates fall in the same year. Use month & year to keep the date range valid.');input.value=getEntry().datePrecision;return}
-          commit(next);render();return;
+          const next=convertDatePrecision(dateDrafts.get(draftKey)?.entry||getEntry(),input.value),error=dateRangeError(next);
+          if(error){dateDrafts.set(draftKey,{entry:next,error});render();return}
+          dateDrafts.delete(draftKey);commit(next);render();return;
         }
-        const entry={...getEntry(),date:'',startDate:editor.querySelector('[data-date-key="startDate"]').value,endDate:editor.querySelector('[data-date-key="endDate"]').value,current:editor.querySelector('[data-date-key="current"]').checked};
+        const previous=dateDrafts.get(draftKey)?.entry||getEntry(),precision=editor.querySelector('[data-date-key="datePrecision"]').value;
+        const entry={...previous,date:'',datePrecision:precision,startDate:dateInputValue(editor.querySelector('[data-date-key="startDate"]').value,previous.startDate,precision),endDate:dateInputValue(editor.querySelector('[data-date-key="endDate"]').value,previous.endDate,precision),current:editor.querySelector('[data-date-key="current"]').checked};
         editor.querySelector('[data-date-key="endDate"]').disabled=entry.current;
-        const invalidDate=[entry.startDate,entry.endDate].some(value=>value&&!/^\d{4}(-(0[1-9]|1[0-2]))?$/.test(value));
+        const invalidDate=[entry.startDate,entry.endDate].some(value=>value&&!/^\d{4}(-(0[1-9]|1[0-2]))?$/.test(value))||[...editor.querySelectorAll('input[data-date-key]')].some(field=>!field.disabled&&(field.validity.badInput||field.validity.rangeUnderflow||field.validity.rangeOverflow));
         const error=invalidDate?'Enter a complete year or month and year.':dateRangeError(entry);
-        showError(error);if(!error)commit(entry);
+        showError(error);if(error)dateDrafts.set(draftKey,{entry,error});else{dateDrafts.delete(draftKey);commit(entry)}
+        updateResumeSaveStatus();
       };
       if(input.type==='checkbox'||input.tagName==='SELECT')input.onchange=update;else input.oninput=update;
     });
-    showError(dateRangeError(getEntry()));
+    showError(dateDrafts.get(draftKey)?.error||dateRangeError(getEntry()));
   });
-
+  updateResumeSaveStatus();
 }
 
 function settingsSearchMarkup() {
@@ -594,11 +720,13 @@ function goToSetting(id,options={}) {
   const found=settingDestinations().find(item=>item.id===id);if(!found)return;const destination={...found,...(options.target?{target:options.target}:{})};
   document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());closeSettingsSearch();
   if(destination.action==='help'){openHelp();return}
+  if(destination.action==='linkedin'){openLinkedInImport();return}
   if(destination.action==='templates'){openGallery();return}
   if(destination.action==='library'){openResumeLibrary();return}
   if(destination.action==='new-resume'){createResumeTab(freshResumeData());return}
   if(destination.tab)tab=destination.tab;if(!['resumes','information'].includes(tab)&&!library.openIds.includes(library.activeId))library.openIds.push(library.activeId);if(destination.design)design=destination.design;
   if(destination.expanded!==undefined)expanded=destination.expanded;
+  mobilePreviewExpanded=isCompactInterface()&&destination.id==='pages';
   render();
   requestAnimationFrame(()=>{
     if(destination.sectionType){const select=document.getElementById('new-section-type');select.value=destination.sectionType;select.dispatchEvent(new Event('change'))}
@@ -644,9 +772,17 @@ function updateFitZoom() {
 }
 function adjustResumeZoom(delta) {zoomMode='manual';zoom=Math.max(25,Math.min(300,zoom+delta));applyPreviewZoom()}
 const previewResizeObserver=new ResizeObserver(updateFitZoom);
+function setMobilePreview(show){
+  const previous=capturePreviewScroll();mobilePreviewExpanded=Boolean(show);
+  const workspace=document.getElementById('resume-workspace');if(!workspace)return;
+  workspace.classList.toggle('preview-expanded',mobilePreviewExpanded);workspace.classList.toggle('mobile-preview',mobilePreviewExpanded);workspace.classList.toggle('mobile-edit',!mobilePreviewExpanded);
+  const back=document.getElementById('toggle-mobile-preview');if(back)back.setAttribute('aria-label',mobilePreviewExpanded?'Back to editing':'Preview resume');
+  requestAnimationFrame(()=>{updateFitZoom();restorePreviewScroll(previous)});
+}
 function bindPreviewZoom() {
   previewResizeObserver.disconnect();const stage=document.querySelector('.paper-stage');if(!stage)return;previewResizeObserver.observe(stage);
-  document.getElementById('toggle-mobile-preview').onclick=()=>{mobilePreviewExpanded=!mobilePreviewExpanded;document.getElementById('resume-workspace').classList.toggle('preview-expanded',mobilePreviewExpanded);document.getElementById('toggle-mobile-preview').setAttribute('aria-label',mobilePreviewExpanded?'Back to editor':'Expand preview');requestAnimationFrame(updateFitZoom)};
+  document.getElementById('toggle-mobile-preview').onclick=()=>setMobilePreview(!mobilePreviewExpanded);
+  document.getElementById('mobile-preview-action')?.addEventListener('click',()=>setMobilePreview(true));
   const preview=document.querySelector('.preview-area');
   preview.onpointerdown=event=>{if(!event.target.closest('a,button,input,select,textarea'))preview.focus({preventScroll:true})};
   preview.onkeydown=event=>{
@@ -667,15 +803,96 @@ function snapshotForRecord(record){
 }
 function resumeSnapshotMarkup(record){return snapshotForRecord(record).html}
 function resumesPanel() {
-  return `<main class="resumes-view"><div class="resumes-view-head"><div><h1>My Resumes</h1><p>${library.documents.length} saved resume${library.documents.length===1?'':'s'} in this browser. Open one to keep editing.</p></div><button class="button primary" id="new-resume-view">${icon('plus',16)} New resume</button></div><div class="resumes-grid">${library.documents.map(record=>{const title=record.data.title||'Untitled resume',isOpen=library.openIds.includes(record.id),isActive=record.id===library.activeId&&tab!=='resumes';const templateName=templates.find(([id])=>id===record.data.template)?.[1]||'Resume';return `<article class="resume-card ${isActive?'active':''}"><button class="resume-card-open" data-open-resume="${record.id}" aria-label="Open ${esc(title)}">${resumeSnapshotMarkup(record)}<span class="resume-card-info"><strong>${esc(title)}</strong><small>${esc(record.data.name||'No name yet')} · ${esc(templateName)}</small><small>${snapshotForRecord(record).pages} ${snapshotForRecord(record).pages===1?'page':'pages'} · ${record.data.paper}</small></span></button><div class="resume-card-actions"><button class="button subtle" data-open-resume="${record.id}">Open</button><div class="resume-card-secondary"><button class="text-button remove-entry" data-delete-resume="${record.id}">Delete</button></div></div></article>`}).join('')}</div></main>`;
+  return `<main class="resumes-view"><div class="resumes-view-head"><div><h1>My Resumes</h1><p>${library.documents.length} saved resume${library.documents.length===1?'':'s'} in this browser.</p></div><div class="resume-library-actions"><button class="button subtle" type="button" data-open-linkedin>${icon('linkedin',16)} Import LinkedIn</button><button class="button subtle" id="restore-library">${icon('folder',16)} Restore backup</button><button class="button subtle" id="export-library">${icon('download',16)} Export all</button><button class="button primary" id="new-resume-view">${icon('plus',16)} New resume</button></div></div><div class="resumes-grid">${library.documents.map(record=>{const title=record.data.title||'Untitled resume',templateName=templates.find(([id])=>id===record.data.template)?.[1]||'Resume';return `<article class="resume-card"><button class="resume-card-open" data-open-resume="${record.id}" aria-label="Open ${esc(title)}">${resumeSnapshotMarkup(record)}<span class="resume-card-info"><strong>${esc(title)}</strong><small>${esc(record.data.name||'No name yet')} · ${esc(templateName)}</small><small>${snapshotForRecord(record).pages} ${snapshotForRecord(record).pages===1?'page':'pages'} · ${record.data.paper}</small></span></button><div class="resume-card-actions"><button class="button subtle" data-open-resume="${record.id}">Open</button><div class="resume-card-secondary"><button class="text-button" data-duplicate-resume="${record.id}">Duplicate</button><details class="resume-card-menu"><summary aria-label="More actions for ${esc(title)}">•••</summary><div><button class="text-button remove-entry" data-delete-resume="${record.id}">Delete resume</button></div></details></div></div></article>`}).join('')}</div></main>`;
+}
+function createLinkedInResume(data){
+  const style=Object.fromEntries(['template','font','size','margin','spacing','columns','color','paper','dateFormat','layoutSettings'].map(key=>[key,structuredClone(state[key])]));
+  const cleared={name:'',role:'',email:'',phone:'',location:'',website:'',summary:'',skills:'',links:'',profiles:[],experience:[],education:[],customSections:[]};
+  const imported=normalizeResume({...initial,...cleared,...style,...data,title:`${data.name?.trim()||'LinkedIn'} Resume`,photo:'',showPhoto:false,photoSettings:{...defaultPhotoSettings},summaryFormat:'explicit',skillsFormat:'explicit',skillRatings:{},sectionTitles:{...defaultSectionTitles},sectionOrder:[...defaultSectionOrder],sectionColumns:{},sectionSpacingOverrides:{},pageBreakBefore:[],visible:{summary:Boolean(data.summary),experience:Boolean(data.experience?.length),education:Boolean(data.education?.length),skills:Boolean(data.skills),links:Boolean(data.profiles?.length)}},initial);
+  createResumeTab(imported);toast('LinkedIn content imported into a new resume.');
+}
+function downloadResumeJSON(data,filename){
+  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'})),link=document.createElement('a');
+  link.href=url;link.download=filename.replace(/[\\/]/g,'-');link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function downloadEditableResume(){save();downloadResumeJSON(state,`${state.title||'resume'}.json`);toast('Editable backup download started.')}
+function exportResumeLibrary(){save();downloadResumeJSON(resumeCollectionBackup(library.documents),'fowlcv-resumes.json');toast('Resume collection download started.')}
+function duplicateResume(id){const record=library.documents.find(item=>item.id===id);if(!record)return;createResumeTab(duplicateResumeData(record.data,library.documents));toast('Resume duplicated. You can edit this copy independently.')}
+async function restoreResumeFile(file){
+  if(!file)return;
+  try{
+    const resumes=readResumeBackup(await file.text(),initial);
+    if(resumes.length===1){createResumeTab(resumes[0]);toast('Your resume opened in a new tab.');return}
+    save();saveCurrentView();const previousOpen=[...library.openIds];let firstId;
+    for(const data of resumes){library=appendResume(library,data);firstId ||= library.activeId}
+    library.activeId=firstId;library.openIds=[...previousOpen,firstId];state=structuredClone(library.documents.find(record=>record.id===firstId).data);history=[];future=[];tab='resumes';mobilePreviewExpanded=false;documentRevision++;snapshotCache.clear();persistLibraryStatus();render();toast(`${resumes.length} resumes restored as new copies.`);
+  }catch{toast('Could not restore this file. Choose a FowlCV resume or collection backup.')}
 }
 function refreshResumeTabTitles() {
   document.querySelectorAll('[data-resume-tab]').forEach(button=>{const title=library.documents.find(record=>record.id===button.dataset.resumeTab)?.data.title||'Untitled resume';button.querySelector('span').textContent=title;button.title=title;const close=button.parentElement?.querySelector('[data-close-tab]');if(close){close.setAttribute('aria-label',`Close ${title}`)}});
 }
-function persistLibraryStatus() {
-  try{persistResumeLibrary(localStorage,library);librarySaveError=false}catch{librarySaveError=true}
-  const status=document.querySelector('.save-state');if(status){status.textContent='';if(!librarySaveError)status.innerHTML=icon('check',14)+' All changes saved';else status.textContent='Changes not saved. Download a file backup.';status.classList.toggle('save-error',librarySaveError)}
+let librarySaveScheduled=false;
+function persistLibraryStatus(immediate=false) {
+  if(!immediate&&navigator.locks?.request){
+    if(!librarySaveScheduled){
+      librarySaveScheduled=true;
+      navigator.locks.request('fowlcv-library-write',()=>{librarySaveScheduled=false;persistLibraryStatus(true)}).catch(()=>{librarySaveScheduled=false;librarySaveError=true;updateResumeSaveStatus()});
+    }
+    updateResumeSaveStatus();return;
+  }
+  try{
+    const previousData=JSON.stringify(state);
+    const result=persistResumeLibrary(localStorage,library);librarySaveError=false;externalResumeChangePending=false;
+    const active=library.documents.find(record=>record.id===library.activeId);if(active)state=structuredClone(active.data);
+    if(previousData!==JSON.stringify(state)){documentRevision++;snapshotCache.clear();renderPreview();refreshResumeTabTitles()}
+    if(result.conflicts.length)toast('Concurrent changes were preserved in an additional resume copy.');
+    if(result.activeChanged){if(document.querySelector('dialog[open]'))externalUIRefreshPending=true;else requestAnimationFrame(()=>render())}
+  }catch{librarySaveError=true}
+  updateResumeSaveStatus();
 }
+let resumeSyncTimer=0,externalUIRefreshPending=false;
+function synchronizeExternalResumes(){
+  if(librarySaveScheduled){resumeSyncTimer=setTimeout(synchronizeExternalResumes,50);return}
+  const focused=document.activeElement,modal=document.querySelector('dialog[open]'),editing=Boolean(modal||focused?.matches('input,textarea,select,[contenteditable="true"]'));
+  const oldId=library.activeId,oldRecords=JSON.stringify(library.documents.map(record=>[record.id,record.revision,record.changeId])),result=synchronizeResumeLibrary(localStorage,library,{preserveActive:editing});
+  externalResumeChangePending=result.pendingActive;
+  if(!library.documents.length){library=appendResume(library,normalizeResume(structuredClone(initial),initial));persistLibraryStatus()}
+  const changed=oldId!==library.activeId||oldRecords!==JSON.stringify(library.documents.map(record=>[record.id,record.revision,record.changeId]));
+  if(result.activeChanged){
+    state=structuredClone(library.documents.find(record=>record.id===library.activeId).data);documentRevision++;snapshotCache.clear();
+    if(oldId!==library.activeId){history=[];future=[];expanded='personal';tab='content'}
+    if(modal&&modal.id!=='linkedin-dialog'){
+      modal.querySelectorAll('#apply-gallery,#apply-photo').forEach(button=>{button.disabled=true;button.title='This resume was deleted in another window.'});
+      const note=modal.querySelector('#gallery-selection,.gallery-header p');if(note)note.textContent='This resume was deleted in another window. Close this dialog to continue.';
+    }
+  }
+  if(modal||(editing&&!result.activeChanged)){
+    externalUIRefreshPending ||= changed||result.pendingActive;snapshotCache.clear();updateResumeSaveStatus();return;
+  }
+  if(changed||externalUIRefreshPending||result.activeChanged){
+    externalUIRefreshPending=false;state=structuredClone(library.documents.find(record=>record.id===library.activeId).data);documentRevision++;snapshotCache.clear();
+    render();
+    if(!result.activeChanged&&focused&&!focused.isConnected){
+      const replacement=focused.id?document.getElementById(focused.id):focused.hasAttribute('data-open-linkedin')?document.querySelector('[data-open-linkedin]'):focused.dataset.tab?[...document.querySelectorAll('[data-tab]')].find(button=>button.dataset.tab===focused.dataset.tab):null;
+      replacement?.focus({preventScroll:true});
+    }
+    if(result.activeChanged)toast('This resume was deleted in another window. Another resume is open.');
+  }else updateResumeSaveStatus();
+}
+window.addEventListener('storage',event=>{
+  if(event.storageArea!==localStorage||!(event.key===libraryKey||event.key?.startsWith(documentKeyPrefix)))return;
+  clearTimeout(resumeSyncTimer);resumeSyncTimer=setTimeout(synchronizeExternalResumes,30);
+});
+document.addEventListener('focusout',()=>{
+  if(externalResumeChangePending||externalUIRefreshPending){clearTimeout(resumeSyncTimer);resumeSyncTimer=setTimeout(synchronizeExternalResumes,30)}
+});
+document.addEventListener('close',()=>{
+  if(externalResumeChangePending||externalUIRefreshPending){clearTimeout(resumeSyncTimer);resumeSyncTimer=setTimeout(synchronizeExternalResumes,30)}
+},true);
+window.addEventListener('pagehide',()=>{
+  // A tab may close before an asynchronous lock is granted; retain its last edits synchronously.
+  if(librarySaveScheduled){librarySaveScheduled=false;persistLibraryStatus(true)}
+});
 function saveCurrentView(){if(!['content','design','templates'].includes(tab))return;resumeViews.set(library.activeId,{history,future,tab,design,expanded})}
 function switchResume(id) {
   if(!library.documents.some(record=>record.id===id))return;
@@ -739,6 +956,9 @@ function createResumeTab(data) {
 }
 function bindResumeTabs() {
   document.getElementById('my-resumes')?.addEventListener('click',openResumeLibrary);
+  document.getElementById('restore-library')?.addEventListener('click',()=>document.getElementById('import-input').click());
+  document.getElementById('export-library')?.addEventListener('click',exportResumeLibrary);
+  document.querySelectorAll('[data-duplicate-resume]').forEach(button=>button.onclick=()=>duplicateResume(button.dataset.duplicateResume));
   const create=()=>createResumeTab(freshResumeData());
   document.getElementById('new-resume').onclick=create;
   document.getElementById('new-resume-view')?.addEventListener('click',create);
@@ -764,7 +984,7 @@ document.addEventListener('keydown',event=>{
 
 function snapshotOfResume(data) {
   const root=document.createElement('div');
-  const pages=paginateResume({root,html:arrangeResumeMarkup(buildResumeMarkup(data),data),pageStyle:resumeStyle(data),template:data.template,columns:data.columns,paper:data.paper,margin:data.margin,sectionColumns:data.sectionColumns});
+  const pages=paginateResume({root,html:arrangeResumeMarkup(buildResumeMarkup(data),data),pageStyle:resumeStyle(data),template:data.template,columns:data.columns,paper:data.paper,margin:data.margin,sectionColumns:data.sectionColumns,pageBreakBefore:data.pageBreakBefore});
   const firstPage=root.querySelector('.resume-page');
   return {pages,html:`<div class="template-snapshot" data-snapshot-pages="${pages}" data-paper-width="${data.paper==='A4'?595:612}" style="aspect-ratio:${data.paper==='A4'?'595 / 842':'612 / 792'}" aria-hidden="true" inert>${firstPage.outerHTML}</div>`};
 }
@@ -782,7 +1002,7 @@ const tourTargets=[
 function endTour() {tourStep=-1;document.getElementById('resume-tour')?.remove()}
 function startTour() {document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());showTourStep(0)}
 function showTourStep(index) {
-  if(index<0||index>=helpSteps.length){endTour();return}
+  if(index<0||index>=helpSteps.length){if(index===helpSteps.length&&tourStep===helpSteps.length-1)celebrateTourCompletion();endTour();return}
   tourStep=index;
   goToSetting(tourTargets[index].setting,{target:tourTargets[index].target,smooth:true,focus:false,highlight:false});
   let overlay=document.getElementById('resume-tour');
@@ -867,5 +1087,24 @@ function bindSmoothReorder() {
 }
 
 render();
-document.fonts.ready.then(()=>{if(firstVisit&&documentRevision===0){state=structuredClone(fittedExample(state.template,true));state.title=initial.title;save();render()}else renderPreview()});
-document.fonts.addEventListener('loadingdone',()=>{snapshotCache.clear();exampleFitCache.clear();if(tab==='resumes')render();else{renderPreview();if(document.getElementById('template-gallery')?.open)updateGallery()}});
+let fontRefreshPending=false,initialFontFitPending=firstVisit;
+function refreshFontDependentPreviews(event){
+  const families=[...new Set((event?.fontfaces||[]).map(face=>face.family.replace(/^['"]|['"]$/g,'')))];
+  const modal=document.querySelector('dialog[open]');
+  if(modal){
+    let lateGalleryFont=false;
+    for(const font of families){const status=galleryFontReadiness.get(font);if(status?.fallbackUsed){status.fallbackUsed=false;invalidateFontMeasurements(font);lateGalleryFont=true}else if(!status?.ready)invalidateFontMeasurements(font)}
+    fontRefreshPending=true;
+    if(lateGalleryFont&&modal.id==='template-gallery')updateGallery();
+    return;
+  }
+  if(families.length)for(const font of families){invalidateFontMeasurements(font);const status=galleryFontReadiness.get(font);if(status)status.fallbackUsed=false}
+  else if(initialFontFitPending){snapshotCache.clear();exampleFitCache.clear();galleryFontPhases.clear()}
+  fontRefreshPending=false;
+  if(initialFontFitPending&&documentRevision===0){initialFontFitPending=false;state=structuredClone(fittedExample(state.template,true));state.title=initial.title;save();render();return}
+  initialFontFitPending=false;
+  if(tab==='resumes')render();else renderPreview();
+}
+document.fonts.ready.then(refreshFontDependentPreviews);
+document.fonts.addEventListener('loadingdone',refreshFontDependentPreviews);
+document.addEventListener('close',()=>{if(fontRefreshPending&&!document.querySelector('dialog[open]'))setTimeout(refreshFontDependentPreviews,0)},true);
