@@ -75,11 +75,9 @@
 
   .information-chicken{position:relative}
   .brand{position:relative}
-  .chicken-graduation-cap{position:absolute;top:-9px;left:6px;background:#fff;color:#6750a3;line-height:1;transform:rotate(8deg);pointer-events:none}
 }
 
 @media (prefers-reduced-motion:no-preference){
-  .chicken-graduation-cap{animation:egg-arrival .3s ease-out}
   @keyframes egg-arrival{from{opacity:0;transform:translateY(5px) rotate(-8deg)}to{opacity:1;transform:translateY(0) rotate(0)}}
 }
 
@@ -211,7 +209,7 @@
   #template-gallery .gallery-footer{padding:7px 12px}
 }
 
-@media print{.chicken-graduation-cap,#mobile-preview-action{display:none!important}}
+@media print{[data-graduation-cap],#mobile-preview-action{display:none!important}}
 
 /* A small, opt-in companion confined to Information. */
 .chick-playground{position:fixed;z-index:35;overflow:hidden;pointer-events:none;contain:layout paint}
@@ -253,3 +251,18 @@
   .chick-status{font-size:10px;max-width:190px}
 }
 @media print{.chick-playground{display:none!important}}
+
+/* Font names double as live typeface samples. */
+#font-select[hidden] { display: none; }
+.font-picker-trigger { display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:42px;padding:10px 12px;background:#fff;border:1px solid #dddcd7;border-radius:7px;color:inherit;text-align:left;cursor:pointer; }
+.font-picker-trigger span { font-size:16px; }
+.font-picker-trigger::after { content:'';width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);flex-shrink:0; }
+.font-picker-trigger:focus-visible { outline:2px solid #47634b;outline-offset:2px; }
+.font-picker-popup { position:fixed;z-index:1000;overflow-y:auto;overscroll-behavior:contain;padding:6px;background:#fff;border:1px solid #dddcd7;border-radius:10px;box-shadow:0 10px 32px #18261b24; }
+.font-picker-popup[hidden] { display:none; }
+.font-picker-heading { padding:10px 10px 5px;font:600 11px/1.5 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#777; }
+.font-picker-option { min-height:44px;display:flex;align-items:center;padding:8px 10px;border-radius:5px;font-size:17px;line-height:1.5;cursor:pointer;color:#242b25; }
+.font-picker-option[aria-selected="true"] { background:#edf2eb; }
+.font-picker-option:hover,.font-picker-option.is-active { background:#e3ebdf;outline:1px solid #bbcab5;outline-offset:-1px; }
+
+.template-image-snapshot > img { display:block;width:100%;height:100%;object-fit:contain; }

@@ -34,7 +34,12 @@ test('build includes real artwork, icons and static crawler metadata',async()=>{
   const png=await readFile(join(destination,'social-preview-v2.png'));
   assert.match(html,new RegExp(`property="og:image:width" content="${png.readUInt32BE(16)}"`));
   assert.match(html,new RegExp(`property="og:image:height" content="${png.readUInt32BE(20)}"`));
-  for(const file of ['favicon.svg','favicon.ico','icons/icon-192.png','icons/icon-512.png','src/main.js','robots.txt','sitemap.xml'])assert.ok((await readFile(join(destination,file))).length);
+  for(const file of ['favicon.svg','favicon.ico','icons/icon-192.png','icons/icon-512.png','robots.txt','sitemap.xml'])assert.ok((await readFile(join(destination,file))).length);
+  const bundledAssets=[...html.matchAll(/(?:src|href)="(\/cv\/assets\/[^"]+\.(?:js|css))"/g)].map(match=>match[1]);
+  assert.ok(bundledAssets.some(path=>path.endsWith('.js')),'build includes bundled JavaScript');
+  assert.ok(bundledAssets.some(path=>path.endsWith('.css')),'build includes bundled CSS');
+  for(const path of bundledAssets)assert.ok((await readFile(join(destination,path.slice('/cv/'.length)))).length);
+  assert.doesNotMatch(html,/src="\.\/src\/main.js"/);
   assert.equal(JSON.parse(await readFile(join(destination,'site.webmanifest'),'utf8')).start_url,'/cv/');
  }finally{await rm(destination,{recursive:true,force:true})}
 });

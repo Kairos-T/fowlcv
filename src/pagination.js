@@ -1,6 +1,6 @@
 // Lay out the same page fragments for the preview and for printing. Measurements
 // are made at the document's fixed paper width, independently of preview zoom.
-export function paginateResume({root, html, pageStyle, template, columns, paper, margin, sectionColumns = {}, pageBreakBefore = []}) {
+export function paginateResume({root, html, pageStyle, template, columns, paper, margin, sectionColumns = {}, pageBreakBefore = [], fitOnly = false}) {
   const width=paper==='A4'?595:612, height=paper==='A4'?842:792;
   const source=document.createElement('div');source.innerHTML=html;
   const header=source.querySelector('.resume-header');
@@ -110,15 +110,31 @@ export function paginateResume({root, html, pageStyle, template, columns, paper,
     return pageIndex;
   }
   try {
-    frameAt(0);
-    if(columns===2){
-      const columnFor=section=>sectionColumns[section.dataset.sectionId]||(['summary'].some(name=>section.classList.contains(name))?'full':['education','skills','links','languages-section'].some(name=>section.classList.contains(name))?'side':'main');
+    const columnFor=section=>sectionColumns[section.dataset.sectionId]||(['summary'].some(name=>section.classList.contains(name))?'full':['education','skills','links','languages-section'].some(name=>section.classList.contains(name))?'side':'main');
+    // Most resumes and template samples fit one page. Append the complete streams
+    // before reading geometry, instead of forcing layout after every entry.
+    const first=frameAt(0);
+    const hasBreak=sections.some(section=>pageBreakBefore.includes(section.dataset.sectionId));
+    if(!hasBreak){
+      for(const section of sections){
+        if(![...section.children].some(child=>child.tagName!=='H3'))continue;
+        const key=columns===2?(columnFor(section)==='full'?'top':columnFor(section)==='side'?'side':'main'):'flow';
+        first.targets[key].append(section.cloneNode(true));
+      }
+    }
+    const singlePage=!hasBreak&&Object.keys(first.targets).every(key=>fits(first,key));
+    // Fitting examples needs only a yes/no answer, never fully split overflow.
+    if(fitOnly)return singlePage?1:Infinity;
+    if(!singlePage){
+      first.page.remove();frames.length=0;frameAt(0);
+    }
+    if(!singlePage&&columns===2){
       const summaries=sections.filter(section=>columnFor(section)==='full');
       const side=sections.filter(section=>columnFor(section)==='side');
       const main=sections.filter(section=>!summaries.includes(section)&&!side.includes(section));
       const firstContentPage=paginateStream(summaries,'top');
       paginateStream(main,'main',firstContentPage);paginateStream(side,'side',firstContentPage);
-    }else paginateStream(sections,'flow');
+    }else if(!singlePage)paginateStream(sections,'flow');
     const fragment=document.createDocumentFragment();
     frames.forEach((frame,index)=>{
       const group=document.createElement('div');group.className='resume-page-group';

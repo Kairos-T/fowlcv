@@ -8,11 +8,13 @@
     "dev": "node scripts/dev.mjs",
     "build": "node scripts/build.mjs",
     "preview": "node scripts/dev.mjs --preview",
-    "test": "node --test"
+    "test": "node --test",
+    "previews:generate": "node scripts/generate-template-previews.mjs",
+    "check": "svelte-check --tsconfig ./tsconfig.json"
   },
   "description": "A free, open-source, local-first resume builder with customizable templates and PDF export.",
   "engines": {
-    "node": ">=20.12.0"
+    "node": "^20.19.0 || ^22.12.0 || >=24"
   },
   "repository": {
     "type": "git",
@@ -21,5 +23,13 @@
   "homepage": "https://fowlcv.kairostay.com/",
   "bugs": {
     "url": "https://github.com/Kairos-T/fowlcv/issues"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.4.0",
+    "playwright": "^1.66.1",
+    "svelte": "^5.64.0",
+    "svelte-check": "^4.8.2",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.6"
   }
 }

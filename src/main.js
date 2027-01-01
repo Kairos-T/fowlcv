@@ -1,3 +1,7 @@
+import { graduateChicken } from './chicken-graduation.js';
+import { renderAppShell, patchAppShell } from './app-shell.svelte.ts';
+import { getTemplatePreviewAsset } from './template-previews.js';
+import { bindFontPicker, disposeFontPicker } from './font-picker.js';
 import { bindInformationCompanion, disposeInformationCompanion } from './chick-companion.js';
 import { linkedinDialog, bindLinkedInImport, openLinkedInImport } from './linkedin-ui.js';
 import { duplicateResumeData, resumeCollectionBackup, readResumeBackup } from './workspace-actions.js';
@@ -47,7 +51,7 @@ let state=structuredClone(library.documents.find(record=>record.id===library.act
 let librarySaveError=false;const resumeViews=new Map();
 let pendingTemplate, pendingPhotoSettings, galleryQuery='', galleryCategory='All';
 let keepCurrentStyle=localStorage.getItem('fowlcv-keep-style')==='true';
-const snapshotCache=new Map(),exampleFitCache=new Map();let documentRevision=0;
+const snapshotCache=new Map(),exampleFitCache=new Map(),gallerySnapshotCache=new Map();let documentRevision=0;
 let templatePreviewMode='example',importExampleContent=false;
 const exampleResume=normalizeResume({...initial,visible:{...initial.visible,links:true}},initial);
 const exampleVariants=sampleResumeVariants(exampleResume);
@@ -58,7 +62,7 @@ let zoomMode='fit-width';
 let tab=library.openIds.includes(library.activeId)?'design':'resumes', design='layout', expanded='personal', zoom=100, history=[], future=[];
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function save(){const record=library.documents.find(record=>record.id===library.activeId);if(!record)return;record.data=structuredClone(state);persistLibraryStatus();refreshResumeTabTitles()}
-function change(key,value){history.push(JSON.stringify(state));future=[];if(typeof key==='object')Object.assign(state,key);else state[key]=value;documentRevision++;snapshotCache.clear();state.sectionOrder=normalizeSectionOrder(state.sectionOrder,state.customSections);state.sectionColumns=normalizeSectionColumns(state.sectionColumns,state.customSections);state.showIcons=iconFlags().every(Boolean);save();renderPreview();syncIconControls();}
+function change(key,value){history.push(JSON.stringify(state));future=[];if(typeof key==='object')Object.assign(state,key);else state[key]=value;documentRevision++;snapshotCache.clear();state.sectionOrder=normalizeSectionOrder(state.sectionOrder,state.customSections);state.sectionColumns=normalizeSectionColumns(state.sectionColumns,state.customSections);state.showIcons=iconFlags().every(Boolean);save();patchAppShell({title:state.title,canUndo:Boolean(history.length),canRedo:Boolean(future.length)});renderPreview();syncIconControls();}
 function field(label,key,multi=false){return `<label class="field">${label}${multi?`<textarea data-field="${key}" data-format-mode="${esc(state[`${key}Format`]||'legacy')}" data-list-indent="${listIndent(state.summaryIndent)}" rows="4">${esc(state[key])}</textarea>`:`<input data-field="${key}" value="${esc(state[key])}">`}</label>`}
 function capturePreviewScroll(){
   const stage=document.querySelector('.paper-stage'),root=document.getElementById('resume');
@@ -71,7 +75,29 @@ function restorePreviewScroll(previous){
   restore();requestAnimationFrame(restore);
 }
 function editorViewKey(){return `${library.activeId}:${tab}:${tab==='design'?design:''}`}
-function render(){disposeInformationCompanion();const previousPreview=capturePreviewScroll();const oldEditor=document.querySelector('.editor'),oldScroll=oldEditor?.scrollTop||0,oldKey=oldEditor?.dataset.viewKey;document.querySelector('#app').innerHTML=`<header class="topbar"><a class="brand" href="${esc(appBasePath)}">${icon('chicken',30)}<span>fowl<span class="brand-light">cv</span></span><span class="beta">beta</span></a><div class="document-title"><input aria-label="Resume name" id="document-title" value="${esc(state.title)}"><span class="save-state">${icon('check',14)} All changes saved</span></div><div class="header-actions" ${tab==='information'?'hidden':''}><button class="button subtle" id="save-file">${icon('download',17)}<span>Editable backup</span></button><button class="button primary" id="export">${icon('download',17)} Export PDF</button></div></header>${resumeTabsMarkup()}<div class="workspace ${mobilePreviewExpanded?'preview-expanded mobile-preview':'mobile-edit'}" id="resume-workspace" role="tabpanel" aria-labelledby="tab-${library.activeId}"><aside class="rail"><div class="rail-main">${[['content','file','Content'],['design','sliders','Design'],['templates','grid','Templates'],['resumes','folder','My Resumes']].map(([id,i,l])=>`<button class="rail-button ${tab===id?'active':''}" data-tab="${id}">${icon(i,22)}<span>${l}</span></button>`).join('')}</div><div class="rail-secondary"><button class="rail-button ${tab==='information'?'active':''}" data-tab="information">${icon('info',21)}<span>Information</span></button><button class="rail-button" id="help">${icon('help',21)}<span>Help</span></button></div></aside>${tab==='information'?informationPanel(icon):tab==='resumes'?resumesPanel():`<aside class="editor" data-view-key="${editorViewKey()}">${settingsSearchMarkup()}<div class="editor-heading"><div class="editor-heading-text"><h1>${tab==='design'?'Make it yours.':tab==='content'?'Tell your story.':'A strong start.'}</h1><p>${tab==='design'?'Small details. A big first impression.':tab==='content'?'Your experience, in your own words.':'Find a layout that feels like you.'}</p></div><button type="button" class="button subtle" id="mobile-preview-action">${icon('eye',17)} Preview</button></div>${tab==='design'?designPanel():tab==='content'?contentPanel():templatePanel()}<div class="editor-footer"><button class="chicken-button" data-chicken-button aria-label="Make the chicken hop">${icon('chicken',17)}</button><span>Your story. We’ll handle the rest.</span></div></aside><main class="preview-area" tabindex="0" aria-label="Resume preview. Use Control or Command plus or minus to zoom the resume."><div class="preview-toolbar"><button class="icon-button mobile-preview-toggle" id="toggle-mobile-preview" aria-label="${mobilePreviewExpanded?'Back to editor':'Expand preview'}">${icon('chevron',17)}<span>Back to editing</span></button><div class="preview-label">${icon('eye',17)}<span>Live preview</span><span class="live-dot"></span></div><div class="preview-tools"><button class="icon-button" id="undo" aria-label="Undo" ${!history.length?'disabled':''}>${icon('undo',16)}</button><button class="icon-button redo" id="redo" aria-label="Redo" ${!future.length?'disabled':''}>${icon('undo',16)}</button><span class="tool-divider"></span><button class="icon-button" id="zoom-out" aria-label="Zoom out">−</button><span id="zoom-label">${zoom}%</span><button class="icon-button" id="zoom-in" aria-label="Zoom in">+</button><select id="zoom-fit-mode" aria-label="Preview zoom mode"><option value="fit-width" ${zoomMode==='fit-width'?'selected':''}>Fit width</option><option value="fit-page" ${zoomMode==='fit-page'?'selected':''}>Fit page</option><option value="manual" ${zoomMode==='manual'?'selected':''}>Custom</option></select><span class="tool-divider"></span><button class="paper-button" id="paper-toggle">${state.paper} ${icon('chevron',12)}</button></div></div><div class="preview-page-status"><strong id="preview-page-summary">1 A4 page</strong></div><div class="paper-stage"><div id="resume"></div></div><div class="preview-bottom" hidden><span id="page-count">1 page</span></div></main>`}</div><footer class="app-footer"><span>Your next chapter. We’ll help you get there.</span><span>${icon('github',14)} Open source & free forever <span class="footer-divider">|</span> ${icon('check',14)} Your data stays in your browser</span></footer><div id="toast" role="status"></div><input type="file" id="import-input" accept="application/json" hidden>${galleryDialog()}${photoDialog()}${linkedinDialog(icon)}`;bind();renderPreview();if(oldKey===editorViewKey()&&document.querySelector('.editor'))document.querySelector('.editor').scrollTop=oldScroll;restorePreviewScroll(previousPreview);if(tourStep>=0)requestAnimationFrame(positionTour);if(librarySaveError)persistLibraryStatus()}
+function render(){
+  disposeFontPicker();disposeInformationCompanion();
+  const previousPreview=capturePreviewScroll();
+  const oldEditor=document.querySelector('.editor'),oldScroll=oldEditor?.scrollTop||0,oldKey=oldEditor?.dataset.viewKey;
+  const editing=!['information','resumes'].includes(tab),typography=tab==='design'&&design==='typography';
+  renderAppShell({
+    basePath:appBasePath,title:state.title,saveStatus:resumeSaveStatus(),activeResumeId:library.activeId,tab,mobilePreviewExpanded,
+    editorViewKey:editorViewKey(),
+    editorHeading:{title:tab==='design'?'Make it yours.':tab==='content'?'Tell your story.':'A strong start.',description:tab==='design'?'Small details. A big first impression.':tab==='content'?'Your experience, in your own words.':'Find a layout that feels like you.'},
+    searchHtml:editing?settingsSearchMarkup():'',
+    editorHtml:editing&&!typography?(tab==='design'?designPanel():tab==='content'?contentPanel():templatePanel()):'',
+    informationHtml:tab==='information'?informationPanel(icon):'',resumesHtml:tab==='resumes'?resumesPanel():'',
+    resumeTabsHtml:resumeTabsMarkup(),dialogsHtml:galleryDialog()+photoDialog()+linkedinDialog(icon),
+    paper:state.paper,zoom,zoomMode,canUndo:Boolean(history.length),canRedo:Boolean(future.length),icon,
+    typography:typography?{fontGroups,font:state.font,size:state.size,dateFormat:state.dateFormat,dateFormats,rangeHtml:range('Font size','size',8,14,0.5,'pt'),advancedHtml:advancedLayoutControls(state,'typography')}:undefined,
+  });
+  bind();renderPreview();
+  if(oldKey===editorViewKey()&&document.querySelector('.editor'))document.querySelector('.editor').scrollTop=oldScroll;
+  restorePreviewScroll(previousPreview);
+  if(tourStep>=0)requestAnimationFrame(positionTour);
+  if(librarySaveError)persistLibraryStatus();
+}
+
 function designPanel(){return `<div class="segmented design-tabs">${['layout','typography','color'].map(t=>`<button class="${design===t?'selected':''}" data-design="${t}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div><div class="panel-body">${design==='layout'?`<section class="control-section"><div class="section-label"><h2>Template</h2><button class="text-button" id="browse">Browse all ${icon('chevron',12)}</button></div>${currentTemplateCard()}</section><section class="control-section" id="page-layout"><h2>Page layout</h2><label class="control-label">Paper size</label><div class="segmented">${['A4','Letter'].map(p=>`<button data-paper="${p}" class="${state.paper===p?'selected':''}">${p}<small>${p==='A4'?'210 × 297 mm':'8.5 × 11 in'}</small></button>`).join('')}</div><label class="control-label">Columns</label><div class="segmented columns" id="columns-control">${[1,2].map(n=>`<button data-columns="${n}" class="${state.columns===n?'selected':''}"><span class="column-icon ${n===2?'two':''}"></span>${n===1?'One column':'Two columns'}</button>`).join('')}</div></section>${reorderPanel()}<section class="control-section"><div class="section-label"><h2>Spacing</h2><button class="text-button muted" id="reset-spacing">Reset</button></div>${range('Page margins','margin',20,65,1,'pt')}${range('Overall spacing','spacing',1.1,2,0.05,'×')}${advancedLayoutControls(state,'layout')}<div class="tip">${icon('spark',17)}<p>A little breathing room goes a long way.<br>Keep margins balanced for an easy read.</p></div></section>`:design==='typography'?`<section class="control-section"><h2>Typography</h2><label class="field">Font family<select id="font-select">${fontGroups.map(([group,families])=>`<optgroup label="${group}">${families.map(font=>`<option value="${font}" ${state.font===font?'selected':''}>${font}</option>`).join('')}</optgroup>`).join('')}</select></label>${range('Font size','size',8,14,0.5,'pt')}${advancedLayoutControls(state,'typography')}<p class="field-hint">Sets the base size. Advanced typography can override names and headings.</p><label class="field">Date format<select data-date-format>${selectOptions(dateFormats,state.dateFormat)}</select></label><p class="field-hint">Applies across the resume. Dates with no month stay year-only.</p><p class="font-sample" style="font-family:'${state.font}';font-size:${state.size*2.8}px">Good design tells<br>a clear story.</p></section>`:`<section class="control-section"><h2>Accent color</h2><p class="section-description">A small touch of personality for headings and details.</p><div class="swatches">${['#333333','#7354cc','#2b6571','#294c79','#8b4c48','#467350'].map(c=>`<button class="swatch ${state.color===c?'chosen':''}" style="--swatch:${c}" data-color="${c}" aria-label="Use ${c}">${state.color===c?icon('check',16):''}</button>`).join('')}</div><label class="field">Custom color<input type="color" id="custom-color" value="${state.color}"></label></section>`}</div>`}
 function range(label,key,min,max,step,unit){return `<div class="range-control"><div class="range-heading"><label for="${key}">${label}</label>${key==='size'?`<button class="text-button" id="reset-size">Reset to ${initial.size} pt</button>`:''}</div><output id="${key}-value">${state[key]} <span>${unit}</span></output><input type="range" id="${key}" min="${min}" max="${max}" step="${step}" value="${state[key]}" data-range="${key}" data-unit="${unit}"><div class="range-labels"><span>${key==='margin'?'Narrow':key==='size'?'Small':'Compact'}</span><span>${key==='margin'?'Wide':key==='size'?'Large':'Relaxed'}</span></div></div>`}
 function selectOptions(options, selected) {
@@ -179,16 +205,13 @@ function activeDateDrafts(){
   for(const key of dateDrafts.keys())if(key.startsWith(`${library.activeId}|`)&&!valid.has(key))dateDrafts.delete(key);
   return [...dateDrafts.keys()].filter(key=>valid.has(key)).length;
 }
-function updateResumeSaveStatus(){
-  const status=document.querySelector('.save-state');if(!status)return;
-  const invalid=activeDateDrafts()>0;status.textContent='';
-  if(librarySaveError)status.textContent='Changes not saved. Download a file backup.';
-  else if(invalid)status.textContent=librarySaveScheduled?'Dates need attention. Other changes saving…':'Dates need attention. Other changes saved.';
-  else if(librarySaveScheduled)status.textContent='Saving…';
-  else if(externalResumeChangePending)status.textContent='Updated elsewhere. Finish editing to sync.';
-  else status.innerHTML=icon('check',14)+' All changes saved';
-  status.classList.toggle('save-error',librarySaveError||invalid);
+function resumeSaveStatus(){
+  const invalid=activeDateDrafts()>0;
+  const message=librarySaveError?'Changes not saved. Download a file backup.':invalid?(librarySaveScheduled?'Dates need attention. Other changes saving…':'Dates need attention. Other changes saved.'):librarySaveScheduled?'Saving…':externalResumeChangePending?'Updated elsewhere. Finish editing to sync.':'All changes saved';
+  return {message,saved:!librarySaveError&&!invalid&&!librarySaveScheduled&&!externalResumeChangePending,error:librarySaveError||invalid};
 }
+function updateResumeSaveStatus(){patchAppShell({saveStatus:resumeSaveStatus()})}
+
 function dateEditor(entry, owner, index, sectionIndex) {
   const dates={...normalizeEntryDates(entry),...dateDrafts.get(dateDraftKey(owner,index,sectionIndex))?.entry};
   const suffix=`${owner}-${sectionIndex??'core'}-${index}`;
@@ -289,28 +312,43 @@ function resumeHeader(templateId=state.template,data=state) {
     return `<span class="contact-item">${linkedText(value,url,name,true,data.sectionIcons.personal)}</span>`;
   }).join('')}</div>${data.showPhoto&&(data.photo||templates.find(([id])=>id===templateId)?.[3]==='Photo')?`<div class="resume-photo">${data.photo?photoImage(data.photo,data.photoSettings):photoImage(`${appBasePath}sample-portrait.png`,defaultPhotoSettings,'Sample portrait')}</div>`:''}</div>`;
 }
-function fittedExample(id,keep=keepCurrentStyle) {
-  const style={...Object.fromEntries(['font','size','margin','spacing','columns','color','paper','layoutSettings','sectionSpacingOverrides'].map(key=>[key,state[key]])),...templateStyleSettings(id,state,keep),template:id};
+function exampleStyle(id,keep=keepCurrentStyle,base=state){return {...Object.fromEntries(['font','size','margin','spacing','columns','color','paper','layoutSettings','sectionSpacingOverrides'].map(key=>[key,base[key]])),...templateStyleSettings(id,base,keep),template:id}}
+function fittedExample(id,keep=keepCurrentStyle,baseState=state) {
+  const style=exampleStyle(id,keep,baseState);
   const key=`example-fit:${id}:${JSON.stringify(style)}:${galleryFontState(style.font)}`;
   if(exampleFitCache.has(key))return exampleFitCache.get(key);
   if(!careerExampleCache.has(id))careerExampleCache.set(id,templateExamplePack(id,exampleResume)||{variants:exampleVariants,extraPoints:exampleExtraPoints});
   const {variants,extraPoints}=careerExampleCache.get(id);
   let low=0,high=variants.length-1,best=0;
-  while(low<=high){const middle=Math.floor((low+high)/2),candidate={...structuredClone(variants[middle]),...style};if(snapshotOfResume(candidate).pages===1){best=middle;low=middle+1}else high=middle-1}
+  while(low<=high){const middle=Math.floor((low+high)/2),candidate={...structuredClone(variants[middle]),...style};if(snapshotOfResume(candidate,true).pages===1){best=middle;low=middle+1}else high=middle-1}
   const base={...structuredClone(variants[best]),...style};
   function withPoints(count){const next=structuredClone(base);for(let index=0;index<count;index++){const job=next.experience[index%next.experience.length];job.detail+='\n'+extraPoints[index]}return next}
   low=0;high=extraPoints.length;let points=0;
-  while(low<=high){const middle=Math.floor((low+high)/2);if(snapshotOfResume(withPoints(middle)).pages===1){points=middle;low=middle+1}else high=middle-1}
-  const result=normalizeResume(withPoints(points),initial);exampleFitCache.set(key,result);return result;
+  while(low<=high){const middle=Math.floor((low+high)/2);if(snapshotOfResume(withPoints(middle),true).pages===1){points=middle;low=middle+1}else high=middle-1}
+  const result=normalizeResume(withPoints(points),initial);if(exampleFitCache.size>=128)exampleFitCache.delete(exampleFitCache.keys().next().value);exampleFitCache.set(key,result);return result;
+}
+function staticTemplateThumbnail(id,mode=templatePreviewMode){
+  if(mode!=='example'||keepCurrentStyle)return '';
+  const asset=getTemplatePreviewAsset(id,state.paper,appBasePath);
+  if(!asset)return '';
+  return `<div class="template-snapshot template-image-snapshot" data-snapshot-pages="${asset.pages}" data-paper-width="${state.paper==='A4'?595:612}" style="aspect-ratio:${asset.width} / ${asset.height}" aria-hidden="true"><img src="${esc(asset.src)}" width="${asset.width}" height="${asset.height}" alt="" loading="lazy" decoding="async" data-template-thumbnail="${esc(id)}"></div>`;
+}
+// Used by the optional asset generator. The explicit base contains no saved
+// resume information or user styling, so generated assets are reproducible.
+export async function renderTemplatePreviewAsset(id,paper='A4'){
+  if(!templates.some(([key])=>key===id)||!['A4','Letter'].includes(paper))throw new Error('Unknown template or paper size.');
+  const base={...initial,paper};
+  const font=exampleStyle(id,false,base).font;
+  await Promise.all([400,700].map(weight=>document.fonts.load(`${weight} 12px "${font}"`)));
+  galleryFontPhases.delete(font);
+  const data=fittedExample(id,false,base);
+  const root=document.createElement('div');
+  const pages=paginateResume({root,html:arrangeResumeMarkup(buildResumeMarkup(data),data),pageStyle:resumeStyle(data),template:id,columns:data.columns,paper,margin:data.margin,sectionColumns:data.sectionColumns,pageBreakBefore:data.pageBreakBefore});
+  return {html:root.querySelector('.resume-page').outerHTML,pages,font,width:paper==='A4'?595:612,height:paper==='A4'?842:792};
 }
 function templateThumbnail(id,gallery=false) {
   const mode=gallery?templatePreviewMode:'example';
-  const key=`template:${id}:${mode}:${keepCurrentStyle}:${documentRevision}:${library.activeId}:${state.paper}:${galleryFontState(({...state,...templateStyleSettings(id,state,keepCurrentStyle)}).font)}`;
-  if(!snapshotCache.has(key)){
-    const data=mode==='example'?fittedExample(id):{...state,...templateStyleSettings(id,state,keepCurrentStyle),template:id};
-    snapshotCache.set(key,snapshotOfResume(data));
-  }
-  return snapshotCache.get(key).html;
+  return staticTemplateThumbnail(id,mode)||renderGalleryPreview(id,false,mode);
 }
 function freshResumeData(){return {...structuredClone(fittedExample(state.template,true)),title:nextResumeTitle(library.documents)}}
 function previewContentControl(){
@@ -322,7 +360,19 @@ function templateCard(template, gallery=false, deferred=false) {
   const preview=deferred?lazyTemplatePreview(id):templateThumbnail(id,gallery);
   return `<button class="template-card ${selected?'active':''}" ${gallery?'data-gallery-template':'data-template'}="${id}" aria-pressed="${selected}" aria-label="${esc(name)}: ${esc(description)}">${preview}<div class="template-info"><strong>${name}</strong><span class="template-selected-check" aria-hidden="true">${icon('check',17)}</span><small>${description}</small><span class="template-category">${category}</span></div></button>`;
 }
-function lazyTemplatePreview(id,inspection=false){return cachedGalleryPreview(id,inspection)||`<div class="template-snapshot snapshot-placeholder" data-lazy-template="${esc(id)}" ${inspection?'data-inspection="true"':''} aria-hidden="true"><span>Preview loading…</span></div>`}
+function lazyTemplatePreview(id,inspection=false){
+  const cached=cachedGalleryPreview(id,inspection);
+  if(!inspection)return staticTemplateThumbnail(id)||cached||previewPlaceholder(id);
+  if(cached)return cached;
+  const thumbnail=staticTemplateThumbnail(id);
+  // Keep an accurate image visible while the selected full-resolution preview
+  // loads its font and is measured. Personalized previews never use sample data.
+  return thumbnail?thumbnail.replace('<div ',`<div data-lazy-template="${esc(id)}" data-inspection="true" `):previewPlaceholder(id,true);
+}
+function previewPlaceholder(id,inspection=false){
+  return `<div class="template-snapshot snapshot-placeholder" data-lazy-template="${esc(id)}" ${inspection?'data-inspection="true"':''} aria-hidden="true"><span>Preview loading…</span></div>`;
+}
+
 function currentTemplateCard(){
   const [id,name,description,category]=templates.find(([key])=>key===state.template);
   const key=`current-template:${library.activeId}:${documentRevision}:${state.paper}:${galleryFontState(state.font)}`;
@@ -347,6 +397,7 @@ function galleryFontState(font){if(!galleryFontPhases.has(font))galleryFontPhase
 function invalidateFontMeasurements(font){
   galleryFontPhases.delete(font);
   for(const key of exampleFitCache.keys())if(key.includes(`"font":${JSON.stringify(font)}`))exampleFitCache.delete(key);
+  for(const [key,value] of gallerySnapshotCache)if(value.font===font)gallerySnapshotCache.delete(key);
   for(const [key,value] of snapshotCache)if(value?.font===font||value?.html?.includes(`--resume-font: '${font}'`)||value?.html?.includes(`--resume-font:'${font}'`))snapshotCache.delete(key);
 }
 function prepareGalleryPreview(id){
@@ -358,21 +409,25 @@ function prepareGalleryPreview(id){
   }
   return galleryFontReadiness.get(font).promise;
 }
-function galleryRenderKey(id){return `gallery-render:${id}:${templatePreviewMode}:${keepCurrentStyle}:${documentRevision}:${library.activeId}:${state.paper}:${galleryFontState(({...state,...templateStyleSettings(id,state,keepCurrentStyle)}).font)}`}
-function cachedGalleryPreview(id,inspection=false){
-  const value=snapshotCache.get(galleryRenderKey(id));
+function galleryRenderKey(id,mode=templatePreviewMode){
+  const style=exampleStyle(id);
+  return `gallery-render:${id}:${mode}:${mode==='example'?JSON.stringify(style):`${documentRevision}:${library.activeId}:${keepCurrentStyle}`}:${galleryFontState(style.font)}`;
+}
+function cachedGalleryPreview(id,inspection=false,mode=templatePreviewMode){
+  const value=gallerySnapshotCache.get(galleryRenderKey(id,mode));
   return value?(inspection?value.inspectionHtml:value.html):'';
 }
-function renderGalleryPreview(id,inspection=false){
-  const key=galleryRenderKey(id);
-  if(!snapshotCache.has(key)){
-    const data=templatePreviewMode==='example'?fittedExample(id):{...state,...templateStyleSettings(id,state,keepCurrentStyle),template:id};
+function renderGalleryPreview(id,inspection=false,mode=templatePreviewMode){
+  const key=galleryRenderKey(id,mode);
+  if(!gallerySnapshotCache.has(key)){
+    const data=mode==='example'?fittedExample(id):{...state,...templateStyleSettings(id,state,keepCurrentStyle),template:id};
     const source=document.createElement('div');
     const pages=paginateResume({root:source,html:arrangeResumeMarkup(buildResumeMarkup(data),data),pageStyle:resumeStyle(data),template:id,columns:data.columns,paper:data.paper,margin:data.margin,sectionColumns:data.sectionColumns,pageBreakBefore:data.pageBreakBefore});
     const sheets=[...source.querySelectorAll('.resume-page')].map(page=>`<div class="template-snapshot" data-snapshot-pages="${pages}" data-paper-width="${data.paper==='A4'?595:612}" style="aspect-ratio:${data.paper==='A4'?'595 / 842':'612 / 792'}" aria-hidden="true" inert>${page.outerHTML}</div>`);
-    snapshotCache.set(key,{html:sheets[0],inspectionHtml:sheets.join(''),pages,font:data.font});
+    if(gallerySnapshotCache.size>=128)gallerySnapshotCache.delete(gallerySnapshotCache.keys().next().value);
+    gallerySnapshotCache.set(key,{html:sheets[0],inspectionHtml:sheets.join(''),pages,font:data.font});
   }
-  return cachedGalleryPreview(id,inspection);
+  return cachedGalleryPreview(id,inspection,mode);
 }
 const galleryPreviews=createGalleryPreviewQueue({prepare:prepareGalleryPreview,render:renderGalleryPreview,cached:cachedGalleryPreview,onReady:observeSnapshots});
 function updateGallery(selectionOnly=false) {
@@ -409,13 +464,24 @@ function openGallery() {
 const snapshotObserver=new ResizeObserver(entries=>{
   for(const entry of entries)entry.target.style.setProperty('--snapshot-scale',entry.contentRect.width/(Number(entry.target.dataset.paperWidth)||(state.paper==='A4'?595:612)));
 });
-function observeSnapshots() {
-  snapshotObserver.disconnect();
-  document.querySelectorAll('.template-snapshot').forEach(snapshot=>snapshotObserver.observe(snapshot));
+function observeSnapshots(root=document) {
+  if(root===document)snapshotObserver.disconnect();
+  root.querySelectorAll('.template-snapshot').forEach(snapshot=>snapshotObserver.observe(snapshot));
 }
 function bindGallery() {
   galleryPreviews.cancel();
   observeSnapshots();
+  const warmFonts=()=>{
+    for(const [id] of templates.slice(0,8)){
+      const asset=templatePreviewMode==='example'&&!keepCurrentStyle&&getTemplatePreviewAsset(id,state.paper,appBasePath);
+      if(asset){const image=new Image();image.decoding='async';image.src=asset.src}else prepareGalleryPreview(id);
+    }
+    prepareGalleryPreview(state.template);
+  };
+  document.querySelectorAll('[data-open-gallery],#expand-gallery,#browse,#template-select,[data-tab="templates"]').forEach(button=>{
+    button.addEventListener('pointerenter',warmFonts,{once:true});
+    button.addEventListener('focus',warmFonts,{once:true});
+  });
   document.querySelectorAll('[data-template-preview]').forEach(button=>button.onclick=()=>{templatePreviewMode=button.dataset.templatePreview;if(templatePreviewMode==='mine'){importExampleContent=false;document.getElementById('import-template-content').checked=false}document.querySelectorAll('[data-template-preview]').forEach(choice=>{choice.classList.toggle('selected',choice.dataset.templatePreview===templatePreviewMode);choice.setAttribute('aria-pressed',choice.dataset.templatePreview===templatePreviewMode)});updateGallery()});
   document.getElementById('import-template-content').onchange=event=>{importExampleContent=event.target.checked;if(importExampleContent){templatePreviewMode='example';document.querySelectorAll('[data-template-preview]').forEach(button=>{button.classList.toggle('selected',button.dataset.templatePreview==='example');button.setAttribute('aria-pressed',button.dataset.templatePreview==='example')})}updateGallery()};
   document.querySelectorAll('[data-open-gallery]').forEach(button=>button.onclick=openGallery);
@@ -481,14 +547,10 @@ function renderPreview() {
   root.style.cssText=resumeStyle();
   const markup=buildResumeMarkup(state);
   const pages=paginateResume({root,html:arrangeResumeMarkup(markup),sectionColumns:state.sectionColumns,pageBreakBefore:state.pageBreakBefore,pageStyle:resumeStyle(),template:state.template,columns:state.columns,paper:state.paper,margin:state.margin});
-  document.querySelector('#preview-page-summary').textContent=`${pages} ${state.paper} page${pages===1?'':'s'}`;
+  patchAppShell({pageCount:pages,paper:state.paper,zoom,zoomMode,canUndo:Boolean(history.length),canRedo:Boolean(future.length)});
   root.querySelectorAll('[data-icon-fallback]').forEach(image=>image.onerror=()=>{const holder=document.createElement('span');holder.innerHTML=icon(image.dataset.iconFallback,11);image.replaceWith(holder.firstChild)});
   bindPreviewSectionEditing(root);
   updatePrintStyle();
-  document.querySelector('#page-count').textContent=`${pages} page${pages===1?'':'s'}`;
-  document.querySelector('#zoom-label').textContent=`${zoom}%`;
-  document.querySelector('#undo').disabled=!history.length;
-  document.querySelector('#redo').disabled=!future.length;
   requestAnimationFrame(updateFitZoom);
 }
 function openPreviewContent(id){
@@ -520,7 +582,7 @@ function updatePrintStyle(){
   sheet.textContent=`@page {size:${state.paper==='A4'?'A4':'letter'};margin:${state.margin}pt}`;
 }
 function toast(message){const t=document.querySelector('#toast');t.textContent=message;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3500)}
-function bind(){bindLinkedInImport({onImport:createLinkedInResume});bindTextFormatting(document,changeTextIndent);bindEntryControls();bindEditorLayoutControls(document,state,next=>change('layoutSettings',next),render);bindChickenInteractions();bindResumeTabs();bindNavigation();bindReorder();bindPreviewZoom();bindIconControls();document.querySelectorAll('[data-date-format]').forEach(select=>select.onchange=()=>{change('dateFormat',select.value);render()});bindExtendedControls();bindGallery();bindDateEditors();bindPhoto();bindSectionTitles();document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(['resumes','information'].includes(b.dataset.tab))saveCurrentView();tab=b.dataset.tab;mobilePreviewExpanded=false;if(!['resumes','information'].includes(tab)&&!library.openIds.includes(library.activeId)){library.openIds.push(library.activeId);persistLibraryStatus()}render()});document.querySelectorAll('[data-design]').forEach(b=>b.onclick=()=>{design=b.dataset.design;render()});document.querySelectorAll('[data-paper]').forEach(b=>b.onclick=()=>{change('paper',b.dataset.paper);render()});document.querySelectorAll('[data-columns]').forEach(b=>b.onclick=()=>{change('columns',+b.dataset.columns);render()});document.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{change('color',b.dataset.color);render()});document.querySelectorAll('[data-template]').forEach(b=>b.onclick=()=>applyTemplate(b.dataset.template));document.querySelectorAll('[data-range]').forEach(el=>el.oninput=()=>{change(el.dataset.range,+el.value);document.querySelector(`#${el.id}-value`).innerHTML=`${el.value} <span>${el.dataset.unit}</span>`;if(el.id==='size')document.querySelector('.font-sample').style.fontSize=`${Number(el.value)*2.8}px`});document.querySelectorAll('[data-field]').forEach(el=>el.oninput=()=>{change({[el.dataset.field]:el.value,...(['summary','skills'].includes(el.dataset.field)?{[`${el.dataset.field}Format`]:el.dataset.formatMode||'legacy'}:{})});if(el.dataset.field==='skills'&&isRatingStyle(state.skillFormat)){const holder=document.createElement('div');holder.innerHTML=skillRatingEditor();document.getElementById('skill-rating-fields').innerHTML=holder.querySelector('#skill-rating-fields').innerHTML;bindSkillRatingInputs()}});document.querySelectorAll('[data-expand]').forEach(b=>b.onclick=()=>toggleContentSection(b));document.querySelectorAll('[data-visible]').forEach(el=>el.onchange=()=>change('visible',{...state.visible,[el.dataset.visible]:el.checked}));document.querySelectorAll('[data-entry]').forEach(el=>el.oninput=()=>{const entries=structuredClone(state[el.dataset.entry]);entries[+el.dataset.index][el.dataset.key]=el.value;if(el.dataset.key==='detail')entries[+el.dataset.index].detailFormat=el.dataset.formatMode||'legacy';change(el.dataset.entry,entries)});document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{change(b.dataset.add,[...state[b.dataset.add],blankEntry()]);render()});document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{change(b.dataset.remove,state[b.dataset.remove].filter((_,i)=>i!==+b.dataset.index));render()});const on=(id,event,fn)=>{const el=document.getElementById(id);if(el)el[event]=fn};on('browse','onclick',openGallery);on('template-select','onclick',openGallery);on('reset-size','onclick',()=>{change('size',initial.size);render()});on('reset-spacing','onclick',()=>{change('margin',38);change('spacing',1.55);render()});on('font-select','onchange',e=>{change('font',e.target.value);render()});on('custom-color','oninput',e=>change('color',e.target.value));on('document-title','oninput',e=>change('title',e.target.value));on('zoom-in','onclick',()=>adjustResumeZoom(5));on('zoom-out','onclick',()=>adjustResumeZoom(-5));on('paper-toggle','onclick',()=>{change('paper',state.paper==='A4'?'Letter':'A4');render()});on('undo','onclick',()=>{if(history.length){future.push(JSON.stringify(state));state=JSON.parse(history.pop());save();render()}});on('redo','onclick',()=>{if(future.length){history.push(JSON.stringify(state));state=JSON.parse(future.pop());save();render()}});on('export','onclick',exportCurrentResume);on('save-file','onclick',downloadEditableResume);on('import','onclick',()=>document.getElementById('import-input').click());on('import-input','onchange',event=>restoreResumeFile(event.target.files?.[0]));on('help','onclick',openHelp)}
+function bind(){bindFontPicker();bindLinkedInImport({onImport:createLinkedInResume});bindTextFormatting(document,changeTextIndent);bindEntryControls();bindEditorLayoutControls(document,state,next=>change('layoutSettings',next),render);bindChickenInteractions();bindResumeTabs();bindNavigation();bindReorder();bindPreviewZoom();bindIconControls();document.querySelectorAll('[data-date-format]').forEach(select=>select.onchange=()=>{change('dateFormat',select.value);render()});bindExtendedControls();bindGallery();bindDateEditors();bindPhoto();bindSectionTitles();document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(['resumes','information'].includes(b.dataset.tab))saveCurrentView();tab=b.dataset.tab;mobilePreviewExpanded=false;if(!['resumes','information'].includes(tab)&&!library.openIds.includes(library.activeId)){library.openIds.push(library.activeId);persistLibraryStatus()}render()});document.querySelectorAll('[data-design]').forEach(b=>b.onclick=()=>{design=b.dataset.design;render()});document.querySelectorAll('[data-paper]').forEach(b=>b.onclick=()=>{change('paper',b.dataset.paper);render()});document.querySelectorAll('[data-columns]').forEach(b=>b.onclick=()=>{change('columns',+b.dataset.columns);render()});document.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{change('color',b.dataset.color);render()});document.querySelectorAll('[data-template]').forEach(b=>b.onclick=()=>applyTemplate(b.dataset.template));document.querySelectorAll('[data-range]').forEach(el=>el.oninput=()=>{change(el.dataset.range,+el.value);document.querySelector(`#${el.id}-value`).innerHTML=`${el.value} <span>${el.dataset.unit}</span>`;if(el.id==='size')document.querySelector('.font-sample').style.fontSize=`${Number(el.value)*2.8}px`});document.querySelectorAll('[data-field]').forEach(el=>el.oninput=()=>{change({[el.dataset.field]:el.value,...(['summary','skills'].includes(el.dataset.field)?{[`${el.dataset.field}Format`]:el.dataset.formatMode||'legacy'}:{})});if(el.dataset.field==='skills'&&isRatingStyle(state.skillFormat)){const holder=document.createElement('div');holder.innerHTML=skillRatingEditor();document.getElementById('skill-rating-fields').innerHTML=holder.querySelector('#skill-rating-fields').innerHTML;bindSkillRatingInputs()}});document.querySelectorAll('[data-expand]').forEach(b=>b.onclick=()=>toggleContentSection(b));document.querySelectorAll('[data-visible]').forEach(el=>el.onchange=()=>change('visible',{...state.visible,[el.dataset.visible]:el.checked}));document.querySelectorAll('[data-entry]').forEach(el=>el.oninput=()=>{const entries=structuredClone(state[el.dataset.entry]);entries[+el.dataset.index][el.dataset.key]=el.value;if(el.dataset.key==='detail')entries[+el.dataset.index].detailFormat=el.dataset.formatMode||'legacy';change(el.dataset.entry,entries)});document.querySelectorAll('[data-add]').forEach(b=>b.onclick=()=>{change(b.dataset.add,[...state[b.dataset.add],blankEntry()]);render()});document.querySelectorAll('[data-remove]').forEach(b=>b.onclick=()=>{change(b.dataset.remove,state[b.dataset.remove].filter((_,i)=>i!==+b.dataset.index));render()});const on=(id,event,fn)=>{const el=document.getElementById(id);if(el)el[event]=fn};on('browse','onclick',openGallery);on('template-select','onclick',openGallery);on('reset-size','onclick',()=>{change('size',initial.size);render()});on('reset-spacing','onclick',()=>{change('margin',38);change('spacing',1.55);render()});on('font-select','onchange',e=>{change('font',e.target.value);render()});on('custom-color','oninput',e=>change('color',e.target.value));on('document-title','oninput',e=>change('title',e.target.value));on('zoom-in','onclick',()=>adjustResumeZoom(5));on('zoom-out','onclick',()=>adjustResumeZoom(-5));on('paper-toggle','onclick',()=>{change('paper',state.paper==='A4'?'Letter':'A4');render()});on('undo','onclick',()=>{if(history.length){future.push(JSON.stringify(state));state=JSON.parse(history.pop());save();render()}});on('redo','onclick',()=>{if(future.length){history.push(JSON.stringify(state));state=JSON.parse(future.pop());save();render()}});on('export','onclick',exportCurrentResume);on('save-file','onclick',downloadEditableResume);on('import','onclick',()=>document.getElementById('import-input').click());on('import-input','onchange',event=>restoreResumeFile(event.target.files?.[0]));on('help','onclick',openHelp)}
 function toggleContentSection(button){
   const id=button.dataset.expand,top=button.getBoundingClientRect().top;
   expanded=expanded===id?'':id;
@@ -569,16 +631,16 @@ function bindChickenInteractions() {
   bindInformationCompanion();
   document.querySelectorAll('[data-chicken-button]').forEach(button=>button.onclick=()=>hop(button.querySelector('[data-chicken-icon]')));
   const brand=document.querySelector('.brand');if(brand)brand.onclick=event=>{if(event.target.closest('[data-chicken-icon]')||event.detail===0){event.preventDefault();hop(brand.querySelector('[data-chicken-icon]'))}};
-  document.querySelectorAll('#save-file,#export-library').forEach(button=>button.addEventListener('click',()=>{
+  document.querySelectorAll('#save-file,#export-library').forEach(button=>{if(button.dataset.hopBound)return;button.dataset.hopBound='true';button.addEventListener('click',()=>{
     const bird=document.querySelector('.brand [data-chicken-icon]');if(bird)hop(bird);
-  }));
+  })});
 }
 let tourCelebrated=false;
 function celebrateTourCompletion(){
   if(tourCelebrated)return;tourCelebrated=true;
   const brand=document.querySelector('.brand');if(!brand)return;
-  const cap=document.createElement('span');cap.className='chicken-graduation-cap';cap.setAttribute('aria-hidden','true');cap.innerHTML=icon('education',21);brand.append(cap);
-  toast('Ready for your next chapter.');setTimeout(()=>cap.remove(),3000);
+  graduateChicken(brand.querySelector('[data-chicken-icon]'));
+  toast('Ready for your next chapter.');
 }
 function changeTextIndent(input,value){
   if(input.dataset.field==='summary')change('summaryIndent',value);
@@ -758,8 +820,7 @@ function bindNavigation() {
 }
 function applyPreviewZoom() {
   document.getElementById('resume')?.style.setProperty('--zoom',zoom/100);
-  const label=document.getElementById('zoom-label');if(label)label.textContent=`${zoom}%`;
-  const select=document.getElementById('zoom-fit-mode');if(select)select.value=zoomMode;
+  patchAppShell({zoom,zoomMode});
 }
 function updateFitZoom() {
   if(zoomMode==='manual'){applyPreviewZoom();return}
@@ -775,8 +836,7 @@ const previewResizeObserver=new ResizeObserver(updateFitZoom);
 function setMobilePreview(show){
   const previous=capturePreviewScroll();mobilePreviewExpanded=Boolean(show);
   const workspace=document.getElementById('resume-workspace');if(!workspace)return;
-  workspace.classList.toggle('preview-expanded',mobilePreviewExpanded);workspace.classList.toggle('mobile-preview',mobilePreviewExpanded);workspace.classList.toggle('mobile-edit',!mobilePreviewExpanded);
-  const back=document.getElementById('toggle-mobile-preview');if(back)back.setAttribute('aria-label',mobilePreviewExpanded?'Back to editing':'Preview resume');
+  patchAppShell({mobilePreviewExpanded});
   requestAnimationFrame(()=>{updateFitZoom();restorePreviewScroll(previous)});
 }
 function bindPreviewZoom() {
@@ -789,7 +849,7 @@ function bindPreviewZoom() {
     if(!(event.ctrlKey||event.metaKey))return;
     if(['+','=','-','_','0'].includes(event.key)){event.preventDefault();event.stopPropagation();if(event.key==='0'){zoomMode='fit-width';updateFitZoom()}else adjustResumeZoom(['+','='].includes(event.key)?5:-5)}
   };
-  preview.addEventListener('wheel',event=>{if((event.ctrlKey||event.metaKey)&&preview.matches(':focus-within')){event.preventDefault();if(event.deltaY)adjustResumeZoom(event.deltaY<0?5:-5)}},{passive:false});
+  if(!preview.dataset.zoomBound){preview.dataset.zoomBound='true';preview.addEventListener('wheel',event=>{if((event.ctrlKey||event.metaKey)&&preview.matches(':focus-within')){event.preventDefault();if(event.deltaY)adjustResumeZoom(event.deltaY<0?5:-5)}},{passive:false})}
   document.getElementById('zoom-fit-mode').onchange=event=>{zoomMode=event.target.value;updateFitZoom()};
 }
 function resumeTabsMarkup() {
@@ -977,14 +1037,20 @@ function bindResumeTabs() {
   document.querySelectorAll('[data-open-resume]').forEach(button=>button.onclick=()=>openResume(button.dataset.openResume));
   document.querySelectorAll('[data-delete-resume]').forEach(button=>button.onclick=()=>deleteResume(button.dataset.deleteResume));
 }
+document.addEventListener('error',event=>{
+  const image=event.target;if(!(image instanceof HTMLImageElement)||!image.dataset.templateThumbnail)return;
+  const wrapper=image.closest('.template-snapshot');
+  if(wrapper?.isConnected){wrapper.outerHTML=renderGalleryPreview(image.dataset.templateThumbnail,false,'example');observeSnapshots()}
+},true);
 document.addEventListener('pointerdown',event=>{if(!event.target.closest('.settings-search-wrap'))closeSettingsSearch()});
 document.addEventListener('keydown',event=>{
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==='k'&&!document.querySelector('dialog[open]')){event.preventDefault();if(tourStep>=0)endTour();document.getElementById('settings-search')?.focus()}
 });
 
-function snapshotOfResume(data) {
+function snapshotOfResume(data,fitOnly=false) {
   const root=document.createElement('div');
-  const pages=paginateResume({root,html:arrangeResumeMarkup(buildResumeMarkup(data),data),pageStyle:resumeStyle(data),template:data.template,columns:data.columns,paper:data.paper,margin:data.margin,sectionColumns:data.sectionColumns,pageBreakBefore:data.pageBreakBefore});
+  const pages=paginateResume({root,html:arrangeResumeMarkup(buildResumeMarkup(data),data),pageStyle:resumeStyle(data),template:data.template,columns:data.columns,paper:data.paper,margin:data.margin,sectionColumns:data.sectionColumns,pageBreakBefore:data.pageBreakBefore,fitOnly});
+  if(fitOnly)return {pages};
   const firstPage=root.querySelector('.resume-page');
   return {pages,html:`<div class="template-snapshot" data-snapshot-pages="${pages}" data-paper-width="${data.paper==='A4'?595:612}" style="aspect-ratio:${data.paper==='A4'?'595 / 842':'612 / 792'}" aria-hidden="true" inert>${firstPage.outerHTML}</div>`};
 }
@@ -1090,7 +1156,7 @@ render();
 let fontRefreshPending=false,initialFontFitPending=firstVisit;
 function refreshFontDependentPreviews(event){
   const families=[...new Set((event?.fontfaces||[]).map(face=>face.family.replace(/^['"]|['"]$/g,'')))];
-  const modal=document.querySelector('dialog[open]');
+  const modal=document.querySelector('dialog[open],.font-picker-popup:not([hidden])');
   if(modal){
     let lateGalleryFont=false;
     for(const font of families){const status=galleryFontReadiness.get(font);if(status?.fallbackUsed){status.fallbackUsed=false;invalidateFontMeasurements(font);lateGalleryFont=true}else if(!status?.ready)invalidateFontMeasurements(font)}
@@ -1099,7 +1165,7 @@ function refreshFontDependentPreviews(event){
     return;
   }
   if(families.length)for(const font of families){invalidateFontMeasurements(font);const status=galleryFontReadiness.get(font);if(status)status.fallbackUsed=false}
-  else if(initialFontFitPending){snapshotCache.clear();exampleFitCache.clear();galleryFontPhases.clear()}
+  else if(initialFontFitPending){snapshotCache.clear();gallerySnapshotCache.clear();exampleFitCache.clear();galleryFontPhases.clear()}
   fontRefreshPending=false;
   if(initialFontFitPending&&documentRevision===0){initialFontFitPending=false;state=structuredClone(fittedExample(state.template,true));state.title=initial.title;save();render();return}
   initialFontFitPending=false;
@@ -1107,4 +1173,4 @@ function refreshFontDependentPreviews(event){
 }
 document.fonts.ready.then(refreshFontDependentPreviews);
 document.fonts.addEventListener('loadingdone',refreshFontDependentPreviews);
-document.addEventListener('close',()=>{if(fontRefreshPending&&!document.querySelector('dialog[open]'))setTimeout(refreshFontDependentPreviews,0)},true);
+document.addEventListener('close',()=>{if(fontRefreshPending&&!document.querySelector('dialog[open],.font-picker-popup:not([hidden])'))setTimeout(refreshFontDependentPreviews,0)},true);
